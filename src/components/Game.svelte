@@ -48,7 +48,10 @@
       {/if}
       {#if isHost}
         <button class="btn small" type="button" onclick={() => session.act({ type: "next" })}>{@html rb("つぎの 人[ひと]")}</button>
-        <button class="btn small icon" type="button" onclick={onSettings} aria-label="せってい"><Icon name="gear" /></button>
+      {/if}
+      <!-- ゲストも開ける（この端末の音・光るボタンだけ） -->
+      <button class="btn small icon" type="button" onclick={onSettings} aria-label="せってい"><Icon name="gear" /></button>
+      {#if isHost}
         <button class="btn small" type="button" onclick={back}>{@html rb("おわる")}</button>
       {/if}
     </div>

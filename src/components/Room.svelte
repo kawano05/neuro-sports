@@ -66,9 +66,8 @@
     {:else}
       <div class="code solo">{@html rb("ひとりで あそぶ")}</div>
     {/if}
-    {#if isHost}
-      <button class="btn small icon" type="button" onclick={onSettings} aria-label="せってい"><Icon name="gear" /></button>
-    {/if}
+    <!-- ゲストも開ける（この端末の音・光るボタンだけ。遊びの決まりはホストだけ） -->
+    <button class="btn small icon" type="button" onclick={onSettings} aria-label="せってい"><Icon name="gear" /></button>
   </header>
 
   {#if isHost}
