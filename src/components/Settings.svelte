@@ -111,20 +111,22 @@
 
 <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div class="panel" role="dialog" aria-modal="true" aria-label="設定" bind:this={dialog}>
-    <header>
-      <h2>設定</h2>
-      <button class="btn small" type="button" onclick={onClose}>閉じる</button>
-    </header>
+    <div class="top">
+      <header>
+        <h2>設定</h2>
+        <button class="btn small" type="button" onclick={onClose}>閉じる</button>
+      </header>
 
-    {#if isHost && state}
-      <div class="tabs" role="tablist">
-        {#each TABS as [id, label]}
-          <button type="button" role="tab" class="tab" class:on={tab === id} aria-selected={tab === id} onclick={() => (tab = id)}>
-            {label}
-          </button>
-        {/each}
-      </div>
-    {/if}
+      {#if isHost && state}
+        <div class="tabs" role="tablist">
+          {#each TABS as [id, label]}
+            <button type="button" role="tab" class="tab" class:on={tab === id} aria-selected={tab === id} onclick={() => (tab = id)}>
+              {label}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
 
     {#if isHost && state && tab !== "device"}
       {@const game = tab}
@@ -173,6 +175,18 @@
     gap: 12px;
     align-content: start;
   }
+  /* 中がスクロールしても（iPad の横向きなど）、「閉じる」とタブが見えたままになるように上に残す。
+     top をパネルの上の余白ぶん負にして、余白のすき間から下の文字がのぞかないようにする。 */
+  .top {
+    position: sticky;
+    top: -16px;
+    z-index: 2;
+    margin: -16px -20px 0;
+    padding: 16px 20px 4px;
+    background: var(--paper);
+    display: grid;
+    gap: 12px;
+  }
   header {
     display: flex;
     align-items: center;
@@ -183,18 +197,22 @@
     font-size: 1.4rem;
     font-weight: 900;
   }
+  /* 閉じるも、選ぶボタンと同じ 48px の高さにして押しやすく。 */
+  header .btn {
+    min-height: 48px;
+    padding-inline: 16px;
+  }
+  /* 線は「いま選んでいるタブ」の下線だけ。まとまりは線ではなく、見出しと余白で見せる。 */
   .tabs {
     display: flex;
     gap: 4px;
-    border-bottom: 2px solid var(--rule);
   }
   .tab {
     min-height: 48px;
     padding: 4px 16px 2px;
     background: none;
     border: 0;
-    border-bottom: 4px solid transparent;
-    margin-bottom: -2px;
+    border-bottom: 3px solid transparent;
     font-weight: 800;
     font-size: 1.1rem;
     color: var(--ink-soft);
@@ -209,64 +227,62 @@
     outline-offset: -3px;
   }
   .scope {
-    margin: 0;
+    margin: 0 0 6px;
     font-weight: 700;
     color: var(--ink-soft);
   }
+  /* 余白は 8（項目名と選ぶもの）・20（項目どうし）・28（まとまりどうし）。 */
   section {
     display: grid;
   }
   section + section {
-    margin-top: 10px;
+    margin-top: 16px;
   }
   h3 {
-    margin: 6px 0 0;
-    padding-bottom: 6px;
-    font-size: 0.95rem;
+    margin: 0 0 12px;
+    font-size: 1.12rem;
     font-weight: 800;
-    color: var(--ink-soft);
-    border-bottom: 2px solid var(--rule);
+    color: var(--ink);
   }
   .item {
     display: grid;
-    gap: 6px;
-    padding: 10px 0;
+    gap: 8px;
   }
   .item + .item {
-    border-top: 1px solid var(--rule);
+    margin-top: 20px;
   }
-  /* 上の項目しだいで出る項目（「試合の形」の下の「1人の打席数」など）。 */
+  /* 上の項目しだいで出る項目（「試合の形」の下の「1人の打席数」など）は、近づけて少し字下げ。 */
   .item.sub {
-    border-top: 0;
-    padding-top: 0;
-    margin-left: 14px;
-    padding-left: 14px;
-    border-left: 3px solid var(--rule-strong);
+    margin-top: 12px;
+    margin-left: 16px;
   }
   .label {
     margin: 0;
-    font-weight: 800;
-    font-size: 1.05rem;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--ink-soft);
   }
   .seg {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
   }
   .opt {
     min-height: 48px;
     min-width: 5.5em;
     padding: 6px 14px;
-    border: 2px solid var(--rule-strong);
+    /* 白地とのコントラストが 3:1 になる、いちばん薄い色（--rule-strong だと 2.2:1 で、押せる所が見えにくい）。 */
+    border: 1px solid #9a8b6c;
     border-radius: 10px;
     background: var(--paper);
-    font-weight: 800;
+    font-weight: 600;
     font-size: 1rem;
     cursor: pointer;
   }
   .opt.on {
     background: var(--ink);
     border-color: var(--ink);
-    color: #ffffff;
+    color: var(--paper);
+    font-weight: 700;
   }
 </style>
