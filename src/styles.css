@@ -105,13 +105,13 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
-/* 選ぶ画面で、いま光っているボタン（スイッチで押すと、これを押す。lib/scan.js） */
+/* 選ぶ画面で、いま光っているボタン（スイッチで押すと、これを押す。lib/scan.js）。
+   大きさは変えない。前は 1.06 倍にしていて、幅いっぱいの「はじめる」が画面からはみ出し、
+   横のスクロールバーが出ていた（枠と影は はみ出してもスクロールにならないが、大きさの変化はなる）。 */
 .scan-focus {
   outline: 7px solid #ffd84d;
   outline-offset: 4px;
   box-shadow: 0 0 0 14px rgba(255, 216, 77, 0.35);
-  transform: scale(1.06);
-  transition: transform 0.12s ease;
 }
 
 .btn.primary {

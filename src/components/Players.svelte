@@ -1,5 +1,5 @@
 <script>
-  // 部屋にいる人。番の人は黄色く光る。押した人は、その場で弾む（だれが押したかが分かる）。
+  // 部屋にいる人。番の人は黄色く光る。押した人は、行のまわりに黄色い輪が出る（だれが押したかが分かる）。
   // 野球では、名前の横に打席の数だけ丸を並べ、打つたびに埋める（あと何回打てるかが見える）。
   // 打った丸は黒、ホームランは円盤の真ん中と同じオレンジ。番の人の行（黄色）の上でも見分けられる。
   import { onMount } from "svelte";
@@ -167,7 +167,6 @@
     background: var(--paper);
     border: 2px solid var(--rule);
     border-radius: var(--radius);
-    transition: transform 0.12s ease;
   }
   .compact .player {
     padding: 4px 10px 4px 6px;
@@ -180,21 +179,33 @@
   .player.away {
     opacity: 0.4;
   }
+  /* 押した人の行は、まわりに黄色い輪が出る。大きさは変えない（前は 1.12 倍にしていて、
+     幅いっぱいの行が画面からはみ出し、押すたびに横のスクロールバーが出ていた）。 */
   .player.pulse {
     animation: bump 0.45s ease;
+  }
+  .player.turn.pulse {
+    animation-name: bump-turn;
   }
   .player.pulse:not(.turn) {
     background: #fff9c9;
   }
   @keyframes bump {
-    0% {
-      transform: scale(1);
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(255, 196, 0, 0);
     }
     35% {
-      transform: scale(1.12);
+      box-shadow: 0 0 0 7px rgba(255, 196, 0, 0.8);
     }
+  }
+  @keyframes bump-turn {
+    0%,
     100% {
-      transform: scale(1);
+      box-shadow: inset 8px 0 0 var(--turn), 0 0 0 2px var(--turn);
+    }
+    35% {
+      box-shadow: inset 8px 0 0 var(--turn), 0 0 0 9px var(--turn);
     }
   }
   .who {
