@@ -698,6 +698,26 @@ test("好み: 光の合図は、はじめは「なし」。前の版で保存さ
   localStorage.removeItem("neuro-sports.prefs.v1");
 });
 
+test("好み: 試合の読み上げは、はじめは「なし」。前の版で保存された「あり」（選んでいない）は捨てる", () => {
+  const K = "neuro-sports.prefs.v1";
+  localStorage.removeItem(K);
+  assert.equal(DEFAULT_PREFS.speech, false);
+  assert.equal(loadPrefs().speech, false);
+  // 版 1（初期値もまとめて保存）と、版 2（版 1 の「あり」を引き継いでいる）は捨てる。
+  localStorage.setItem(K, JSON.stringify({ name: "そら", speech: true, volume: "small", scanFeedback: "tick" }));
+  assert.equal(loadPrefs().speech, false);
+  assert.equal(loadPrefs().volume, "small");
+  localStorage.setItem(K, JSON.stringify({ v: 2, name: "そら", speech: true, scanFeedback: "tick" }));
+  assert.equal(loadPrefs().speech, false);
+  assert.equal(loadPrefs().scanFeedback, "tick");
+  // 版 3 で選んだ「あり」は残る。
+  savePrefs({ speech: true });
+  assert.equal(JSON.parse(localStorage.getItem(K)).v, 3);
+  assert.equal(loadPrefs().speech, true);
+  assert.equal(loadPrefs().name, "そら");
+  localStorage.removeItem(K);
+});
+
 test("好み: 保存するのは選んだものだけ（初期値は保存しない。あとで初期値を変えられる）", () => {
   localStorage.removeItem("neuro-sports.prefs.v1");
   const back = savePrefs({ settings: { y: 2 } });

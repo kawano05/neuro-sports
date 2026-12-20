@@ -93,9 +93,9 @@
       {/each}
     {:else}
     <fieldset>
-      <legend>{@html rb("読[よ]み上[あ]げ")}</legend>
+      <legend>{@html rb("試合[しあい]の 読[よ]み上[あ]げ（「◯さんの ばん」など）")}</legend>
       <div class="seg">
-        {#each [[true, "あり"], [false, "なし"]] as [value, label]}
+        {#each [[false, "なし"], [true, "あり"]] as [value, label]}
           <button type="button" class="opt" class:on={$prefs.speech === value} aria-pressed={$prefs.speech === value} onclick={() => updatePrefs({ speech: value })}>
             {@html rb(label)}
           </button>

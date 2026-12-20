@@ -244,9 +244,12 @@ export function createAudio(getPrefs) {
   }
   globalThis.speechSynthesis?.addEventListener?.("voiceschanged", pickVoice);
 
-  /** 読み上げる。読めたら true（読み上げ「なし」・使えない環境では false）。 */
-  function speak(text) {
-    if (!getPrefs().speech) return false;
+  /**
+   * 読み上げる。読めたら true（読み上げ「なし」・使えない環境では false）。
+   * always: 試合の読み上げ「なし」でも読む（光の合図で「ことばを読む」を選んだとき。選んだこと自体が「読んで」なので）。
+   */
+  function speak(text, { always = false } = {}) {
+    if (!always && !getPrefs().speech) return false;
     const synth = globalThis.speechSynthesis;
     const U = globalThis.SpeechSynthesisUtterance;
     if (!synth || !U || !text) return false;

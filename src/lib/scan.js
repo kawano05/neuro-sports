@@ -9,7 +9,8 @@
 // - 光が移ったときの合図は、この端末の設定「光が うつったときの 合図」（prefs.scanFeedback）で足せる:
 //     none  … 知らせない（光だけ）。はじめはこれ。
 //     tick  … 小さな音（ピッ）。
-//     speak … ボタンの言葉を読む（neuro の「名前を読む」）。読めないとき（読み上げ「なし」・ほかの読み上げの最中）は、小さな音。
+//     speak … ボタンの言葉を読む（neuro の「名前を読む」）。試合の読み上げ「なし」でも読む。
+//             読めないとき（読み上げが使えない端末・ほかの読み上げの最中）は、小さな音。
 //   最初の1つは知らせない（直前の「おわり！」などの読み上げを切らないため）。
 // - 選ぶ画面が出てすぐ（0.7秒）の押しは、選ばずに捨てる（打った勢いで押してしまうのを防ぐ）。
 // - 光の間は、この端末の設定「えらぶ 光の はやさ」（prefs.scanMs）。
@@ -56,7 +57,7 @@ function announce(button) {
   const mode = SCAN_FEEDBACK.includes(get(prefs).scanFeedback) ? get(prefs).scanFeedback : "none";
   if (mode === "none") return;
   // ほかの読み上げ（結果・入った人など）の最中は、読まずに音だけ（読み上げは前のものを切るため）。
-  if (mode === "speak" && !globalThis.speechSynthesis?.speaking && audio.speak(labelOf(button))) return;
+  if (mode === "speak" && !globalThis.speechSynthesis?.speaking && audio.speak(labelOf(button), { always: true })) return;
   audio.scanTick();
 }
 

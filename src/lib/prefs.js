@@ -7,7 +7,7 @@ const ID_KEY = "neuro-sports.client.v1";
 export const DEFAULT_PREFS = Object.freeze({
   name: "",
   role: "play",
-  speech: true,
+  speech: false, // 試合の読み上げ（「◯さんの ばん」「あかの かち」など）。はじめは なし
   volume: "mid", // small | mid | large
   scanMs: 1600, // 選ぶ画面で、ボタンの光が移る間（lib/scan.js）
   scanFeedback: "none", // 光が移ったときの合図: none（光だけ。はじめはこれ）| tick（小さな音）| speak（ことばを読む）
@@ -16,18 +16,21 @@ export const DEFAULT_PREFS = Object.freeze({
 
 /**
  * 保存の形の版。保存するのは、この端末で選んだもの（と、ホストの設定）だけ。
- * 1: はじめの初期値もまとめて保存していた。そのため、合図（scanFeedback）が選んでいなくても
- *    「speak」で残っている。2（2026-12-20）で合図の初期を「none」にしたので、1 の合図は捨てる。
+ * 1: はじめの初期値もまとめて保存していた。そのため、合図（scanFeedback）と読み上げ（speech）が、
+ *    選んでいなくても初期値（speak・あり）で残っている。
+ * 2（2026-12-20）: 合図の初期を none にした。1 の合図は捨てる。
+ * 3（2026-12-20）: 試合の読み上げの初期を なし にした。2 までの読み上げは捨てる
+ *    （2 には、1 から引き継いだ「あり」が残っているため）。
  */
-const PREFS_VERSION = 2;
+const PREFS_VERSION = 3;
 
 function migrate(saved) {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
-  if ((saved.v ?? 1) < 2) {
-    const { scanFeedback: _old, ...rest } = saved;
-    return rest;
-  }
-  return saved;
+  const v = saved.v ?? 1;
+  const next = { ...saved };
+  if (v < 2) delete next.scanFeedback;
+  if (v < 3) delete next.speech;
+  return next;
 }
 
 /** 保存できない環境（プライベートウィンドウなど）では、ここに覚える（タブを閉じるまで）。 */
