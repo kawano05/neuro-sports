@@ -16,13 +16,16 @@
     COURT,
     JACK_R,
     RAMP_EXIT,
-    RAMP_TRAVEL,
     TURNTABLE as TT,
     aimAt,
     autoPower,
     powerAt,
+    rampBallY,
+    rampDropY,
     rampExit,
     restingPoint,
+    rollSnapshots,
+    snapAt,
   } from "../lib/games/boccia.js";
   import { rb, TEAM_LABELS } from "../lib/text.js";
   import { scanGroup } from "../lib/scan.js";
@@ -94,24 +97,16 @@
     return 0.5;
   });
 
-  /** ランプの上の玉の位置（回転台の中心からの y、上がマイナス）。 */
-  const rampY = (p) => -RAMP_EXIT + RAMP_TRAVEL.from + p * (RAMP_TRAVEL.to - RAMP_TRAVEL.from);
+  const rampY = rampBallY;
 
   // --- 転がり（ホストが計算したコマを、時刻に合わせて見せる） ---------------------
+  // コマは 1/30 秒ごと。画面は 1 秒に 60〜120 回 描くので、コマとコマの間は つないで見せる（snapAt）。
+  // ランプを下りる玉は、出口まで下りて、出口での速さが転がりはじめにつながる（rampDropY）。
+  // 前は、つながずにコマを そのまま出していたので、玉が止まっては飛んでいた。下りる玉も、出口の手前で止まって飛んでいた。
   let cache = { key: null, snaps: [] };
   function snapshots(roll) {
-    if (cache.key === roll.t0) return cache.snaps;
-    const exit = rampExit(roll.angle);
-    let cur = { jack: [roll.before.jack.x, roll.before.jack.y] };
-    for (const b of roll.before.balls) if (!b.out) cur[b.id] = [b.x, b.y];
-    cur[roll.thrown.id] = [exit.x, exit.y];
-    const snaps = [];
-    for (const frame of roll.frames) {
-      cur = { ...cur, ...frame };
-      snaps.push(cur);
-    }
-    cache = { key: roll.t0, snaps };
-    return snaps;
+    if (cache.key !== roll.t0) cache = { key: roll.t0, snaps: rollSnapshots(roll) };
+    return cache.snaps;
   }
 
   const view = $derived.by(() => {
@@ -122,20 +117,20 @@
       const teamOf = Object.fromEntries([...roll.before.balls, roll.thrown].map((b) => [b.id, b.team]));
       if (now < roll.t0) {
         // ランプを下りている。
-        const k = Math.max(0, (now - roll.releasedAt) / RAMP_DROP_MS);
         return {
           jack: roll.before.jack,
           balls: roll.before.balls.filter((b) => !b.out),
-          onRamp: { team: roll.thrown.team, y: rampY(roll.power * (1 - Math.min(1, k))) },
+          onRamp: { team: roll.thrown.team, y: rampDropY(roll.power, (now - roll.releasedAt) / RAMP_DROP_MS, RAMP_DROP_MS) },
         };
       }
       const snaps = snapshots(roll);
-      const index = Math.floor(((now - roll.t0) / 1000) * roll.fps);
-      if (index < snaps.length) {
-        const snap = snaps[Math.max(0, index)];
+      const f = ((now - roll.t0) / 1000) * roll.fps;
+      if (f < snaps.length - 1) {
+        const snap = snapAt(snaps, f);
+        // 投げた玉は、ランプの出口から出てくるので、ランプより上に描く（下に描くと、出た瞬間に先が隠れる）。
         const balls = Object.entries(snap)
           .filter(([id]) => id !== "jack")
-          .map(([id, [x, y]]) => ({ id, team: teamOf[id], x, y, out: x < 0 || x > COURT.w || y < 0 || y > COURT.h + BALL_R }));
+          .map(([id, [x, y]]) => ({ id, team: teamOf[id], x, y, top: id === roll.thrown.id, out: x < 0 || x > COURT.w || y < 0 || y > COURT.h + BALL_R }));
         return { jack: { x: snap.jack[0], y: snap.jack[1] }, balls, onRamp: null };
       }
     }
@@ -251,17 +246,20 @@
       {/if}
 
       <!-- 玉 -->
-      {#each view.balls as b (b.id)}
-        <g transform={`translate(${b.x} ${b.y})`} opacity={b.out ? 0.35 : 1}>
+      {#snippet ballMark(b)}
+        <g transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`} opacity={b.out ? 0.35 : 1}>
           {#if closestIds.has(b.id)}
             <circle r={BALL_R + 12} fill="#FFD400" stroke="#1A1A1A" stroke-width="4" />
           {/if}
           <circle r={BALL_R} fill={TEAM_COLOR[b.team]} stroke="#1A1A1A" stroke-width="5" />
           <circle cx="-7" cy="-8" r="6" fill="#FFFFFF" opacity="0.45" />
         </g>
+      {/snippet}
+      {#each view.balls.filter((b) => !b.top) as b (b.id)}
+        {@render ballMark(b)}
       {/each}
       {#if view.jack}
-        <g transform={`translate(${view.jack.x} ${view.jack.y})`}>
+        <g transform={`translate(${view.jack.x.toFixed(1)} ${view.jack.y.toFixed(1)})`}>
           <circle r={JACK_R + 5} fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.8" />
           <circle r={JACK_R} fill="#FFFFFF" stroke="#1A1A1A" stroke-width="5" />
         </g>
@@ -298,6 +296,11 @@
           <circle cx={TT.x - 7} cy={TT.y + view.onRamp.y - 8} r="6" fill="#FFFFFF" opacity="0.45" />
         {/if}
       </g>
+
+      <!-- 転がっている、投げた玉（ランプより上） -->
+      {#each view.balls.filter((b) => b.top) as b (b.id)}
+        {@render ballMark(b)}
+      {/each}
     </g>
   </svg>
 

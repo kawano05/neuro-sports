@@ -10,27 +10,54 @@ export const DEFAULT_PREFS = Object.freeze({
   speech: true,
   volume: "mid", // small | mid | large
   scanMs: 1600, // 選ぶ画面で、ボタンの光が移る間（lib/scan.js）
-  scanFeedback: "speak", // 光が移ったときの合図: speak（ことばを読む）| tick（小さな音）| none
+  scanFeedback: "none", // 光が移ったときの合図: none（光だけ。はじめはこれ）| tick（小さな音）| speak（ことばを読む）
   settings: null,
 });
 
-export function loadPrefs() {
+/**
+ * 保存の形の版。保存するのは、この端末で選んだもの（と、ホストの設定）だけ。
+ * 1: はじめの初期値もまとめて保存していた。そのため、合図（scanFeedback）が選んでいなくても
+ *    「speak」で残っている。2（2026-12-20）で合図の初期を「none」にしたので、1 の合図は捨てる。
+ */
+const PREFS_VERSION = 2;
+
+function migrate(saved) {
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  if ((saved.v ?? 1) < 2) {
+    const { scanFeedback: _old, ...rest } = saved;
+    return rest;
+  }
+  return saved;
+}
+
+/** 保存できない環境（プライベートウィンドウなど）では、ここに覚える（タブを閉じるまで）。 */
+let memory = null;
+
+function readSaved() {
+  if (memory) return memory;
   try {
     const raw = localStorage.getItem(KEY);
-    return { ...DEFAULT_PREFS, ...(raw ? JSON.parse(raw) : {}) };
+    return migrate(raw ? JSON.parse(raw) : {});
   } catch {
-    return { ...DEFAULT_PREFS };
+    return {};
   }
 }
 
+export function loadPrefs() {
+  const { v: _v, ...saved } = readSaved();
+  return { ...DEFAULT_PREFS, ...saved };
+}
+
 export function savePrefs(patch) {
+  const next = { ...readSaved(), ...patch, v: PREFS_VERSION };
   try {
-    const next = { ...loadPrefs(), ...patch };
     localStorage.setItem(KEY, JSON.stringify(next));
-    return next;
+    memory = null;
   } catch {
-    return { ...DEFAULT_PREFS, ...patch };
+    memory = next;
   }
+  const { v: _v, ...saved } = next;
+  return { ...DEFAULT_PREFS, ...saved };
 }
 
 let memoryId = null;

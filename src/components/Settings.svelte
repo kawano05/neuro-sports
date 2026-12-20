@@ -115,7 +115,7 @@
     <fieldset>
       <legend>{@html rb("光[ひかり]が うつったときの 合図[あいず]")}</legend>
       <div class="seg">
-        {#each [["speak", "ことばを 読[よ]む"], ["tick", "小[ちい]さな 音[おと]"], ["none", "なし"]] as [value, label]}
+        {#each [["none", "なし"], ["tick", "小[ちい]さな 音[おと]"], ["speak", "ことばを 読[よ]む"]] as [value, label]}
           <button type="button" class="opt" class:on={$prefs.scanFeedback === value} aria-pressed={$prefs.scanFeedback === value} onclick={() => updatePrefs({ scanFeedback: value })}>
             {@html rb(label)}
           </button>

@@ -26,7 +26,17 @@ import {
   AIM_MAX_DEG,
   TURNTABLE,
   placeJack,
+  RAMP_EXIT,
+  rampBallY,
+  rampDropY,
+  rampExit,
+  rollDistance,
+  rollSnapshots,
+  snapAt,
+  ROLL_DECEL,
 } from "../src/lib/games/boccia.js";
+import { RAMP_DROP_MS } from "../src/lib/engine.js";
+import { loadPrefs, savePrefs, DEFAULT_PREFS } from "../src/lib/prefs.js";
 import { createState, reduce, activePlayers, playerById, TURN_GUARD_MS, MAX_PLAYING, MAX_IN_ROOM, PLAYER_COLORS, WATCH_COLOR, roomHasSpace } from "../src/lib/engine.js";
 import { rb, plain } from "../src/lib/text.js";
 import { makeRoomCode, normalizeCode, randomToken } from "../src/lib/net.js";
@@ -34,6 +44,14 @@ import { sha256, hmac, sdpFingerprints, proof, same, tokenId } from "../src/lib/
 import { createSession } from "../src/lib/session.js";
 import { get } from "svelte/store";
 import nodeCrypto from "node:crypto";
+
+// この端末の好み（localStorage）の代わり。どのテストより先に置く。
+const localStore = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (localStore.has(k) ? localStore.get(k) : null),
+  setItem: (k, v) => localStore.set(k, String(v)),
+  removeItem: (k) => localStore.delete(k),
+};
 
 let passed = 0;
 const failures = [];
@@ -294,6 +312,61 @@ test("次に投げるのは、ジャックから遠いチーム", () => {
   assert.equal(nextTeam(both, jack, left), "blue");
   assert.equal(nextTeam(both, jack, { red: 1, blue: 0 }), "red");
   assert.equal(nextTeam(both, jack, { red: 0, blue: 0 }), null);
+});
+
+
+test("ランプを下りる玉は、出口まで下りて、出口で転がりはじめの速さに近い", () => {
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+    assert.equal(rampDropY(p, 0, RAMP_DROP_MS), rampBallY(p));
+    assert.ok(Math.abs(rampDropY(p, 1, RAMP_DROP_MS) + RAMP_EXIT) < 1e-9, `出口まで p=${p}`);
+    // 前に進むだけ（戻らない）。
+    let prev = rampDropY(p, 0, RAMP_DROP_MS);
+    for (let k = 0.05; k <= 1.0001; k += 0.05) {
+      const y = rampDropY(p, k, RAMP_DROP_MS);
+      assert.ok(y <= prev + 1e-9, `戻らない p=${p} k=${k}`);
+      prev = y;
+    }
+    const dk = 0.001;
+    const vEnd = (rampDropY(p, 1 - dk, RAMP_DROP_MS) - rampDropY(p, 1, RAMP_DROP_MS)) / ((dk * RAMP_DROP_MS) / 1000);
+    const v0 = Math.sqrt(2 * ROLL_DECEL * rollDistance(p));
+    assert.ok(vEnd / v0 > 0.7 && vEnd / v0 < 1.15, `出口の速さ p=${p}: ${vEnd.toFixed(0)} / ${v0.toFixed(0)}`);
+  }
+});
+
+test("転がりの見せ方: 出口から始まり、コマの間をつないで、飛ばない", () => {
+  const court = {
+    jack: { x: 300, y: 420 },
+    balls: [
+      { id: "r1", team: "red", x: 300, y: 520 },
+      { id: "b1", team: "blue", x: 330, y: 470 },
+    ],
+  };
+  const thrown = { id: "r2", team: "red" };
+  for (const [angle, power] of [[0, 0.8], [-12, 0.5], [8, 1]]) {
+    const sim = simulateThrow(court, thrown, angle, power);
+    const roll = { angle, power, thrown, frames: sim.frames, fps: sim.fps, before: court };
+    const snaps = rollSnapshots(roll);
+    assert.equal(snaps.length, sim.frames.length + 1);
+    const exit = rampExit(angle);
+    assert.deepEqual(snapAt(snaps, 0).r2, [exit.x, exit.y]);
+    // 1 秒に 144 回 描いても、1回に動くのは 速さ/144 くらいまで（止まっては飛ぶ、がない）。
+    const v0 = Math.sqrt(2 * ROLL_DECEL * rollDistance(power));
+    const limit = v0 / 144 + 2;
+    let prev = snapAt(snaps, 0);
+    let moved = 0;
+    for (let ms = 1000 / 144; (ms / 1000) * sim.fps < snaps.length - 1; ms += 1000 / 144) {
+      const cur = snapAt(snaps, (ms / 1000) * sim.fps);
+      for (const id of Object.keys(cur)) {
+        const d = Math.hypot(cur[id][0] - prev[id][0], cur[id][1] - prev[id][1]);
+        assert.ok(d <= limit, `${id} が ${d.toFixed(1)} 飛んだ（${angle}°, ${power}）`);
+      }
+      if (Math.hypot(cur.r2[0] - prev.r2[0], cur.r2[1] - prev.r2[1]) > 0.01) moved += 1;
+      prev = cur;
+    }
+    assert.ok(moved > 0);
+    // 終わりは、最後のコマ。
+    assert.deepEqual(snapAt(snaps, snaps.length - 1), snaps[snaps.length - 1]);
+  }
 });
 
 // --- 部屋（エンジン） -------------------------------------------------------
@@ -600,6 +673,42 @@ test("ホストが外した人は、名前の列から消え、二度と入れ�
   assert.equal(reduce(s, { type: "join", player: { id: "b", name: "b" } }, 30), s);
   // ホスト自身は外せない。
   assert.equal(reduce(s, { type: "remove", id: "a" }, 40), s);
+});
+
+// --- この端末の好み ------------------------------------------------------
+
+test("好み: 光の合図は、はじめは「なし」。前の版で保存された合図（選んでいない speak）は捨てる", () => {
+  localStorage.removeItem("neuro-sports.prefs.v1");
+  assert.equal(loadPrefs().scanFeedback, "none");
+  assert.equal(DEFAULT_PREFS.scanFeedback, "none");
+  // 前の版は、初期値もまとめて保存していた。
+  localStorage.setItem("neuro-sports.prefs.v1", JSON.stringify({ name: "はな", role: "play", speech: false, volume: "large", scanMs: 2400, scanFeedback: "speak", settings: { x: 1 } }));
+  const p = loadPrefs();
+  assert.equal(p.scanFeedback, "none");
+  assert.equal(p.name, "はな");
+  assert.equal(p.speech, false);
+  assert.equal(p.volume, "large");
+  assert.equal(p.scanMs, 2400);
+  assert.deepEqual(p.settings, { x: 1 });
+  assert.equal("v" in p, false);
+  // 選び直したものは、次に読んでも残る。
+  savePrefs({ scanFeedback: "speak" });
+  assert.equal(loadPrefs().scanFeedback, "speak");
+  assert.equal(loadPrefs().name, "はな");
+  localStorage.removeItem("neuro-sports.prefs.v1");
+});
+
+test("好み: 保存するのは選んだものだけ（初期値は保存しない。あとで初期値を変えられる）", () => {
+  localStorage.removeItem("neuro-sports.prefs.v1");
+  const back = savePrefs({ settings: { y: 2 } });
+  assert.equal(back.scanFeedback, "none");
+  const raw = JSON.parse(localStorage.getItem("neuro-sports.prefs.v1"));
+  assert.deepEqual(Object.keys(raw).sort(), ["settings", "v"]);
+  savePrefs({ volume: "small" });
+  assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem("neuro-sports.prefs.v1"))).sort(), ["settings", "v", "volume"]);
+  localStorage.setItem("neuro-sports.prefs.v1", "[1,2]");
+  assert.equal(loadPrefs().scanFeedback, "none");
+  localStorage.removeItem("neuro-sports.prefs.v1");
 });
 
 // --- 入るときのあいさつ（ホストのなりすまし対策） ---------------------------

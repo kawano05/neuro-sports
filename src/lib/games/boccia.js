@@ -283,3 +283,63 @@ export function placeJack(rng = Math.random) {
     out: false,
   };
 }
+
+// --- 画面で見せるための計算（components/Boccia.svelte）。決まりには使わない -------------
+
+/** ランプの上の玉の位置（回転台の中心からの y、上がマイナス）。つよさ 0 が出口側、1 がいちばん奥。 */
+export function rampBallY(power) {
+  return -RAMP_EXIT + RAMP_TRAVEL.from + power * (RAMP_TRAVEL.to - RAMP_TRAVEL.from);
+}
+
+/**
+ * ランプを下りている玉の位置（k は 0〜1、下りはじめから出口まで）。dropMs は下りる時間。
+ * 出口（-RAMP_EXIT）まで下りて、出口での速さが転がりはじめの速さに近くなるように、だんだん速くする。
+ * s(k) = a k² + b k（s(1) = 出口までの長さ）。止まった所から なめらかに速くなり、出口で転がりにつながる。
+ */
+export function rampDropY(power, k, dropMs) {
+  const t = Math.min(1, Math.max(0, k));
+  const from = rampBallY(power);
+  const d = from + RAMP_EXIT;
+  const T = dropMs / 1000;
+  const vT = Math.min(2 * d, Math.max(d, Math.sqrt(2 * ROLL_DECEL * rollDistance(power)) * T));
+  const a = vT - d;
+  const b = 2 * d - vT;
+  return from - (a * t * t + b * t);
+}
+
+/**
+ * 配られたコマ（動いた玉だけ）から、全部の玉の位置を並べる。
+ * snaps[0] は出口を出た瞬間、snaps[i] は i/fps 秒後。
+ * @param {{angle:number, thrown:{id:string}, frames:Array<Record<string,[number,number]>>,
+ *   before:{jack:{x:number,y:number}, balls:Array<{id:string,x:number,y:number,out?:boolean}>}}} roll
+ */
+export function rollSnapshots(roll) {
+  const exit = rampExit(roll.angle);
+  let cur = { jack: [roll.before.jack.x, roll.before.jack.y] };
+  for (const b of roll.before.balls) if (!b.out) cur[b.id] = [b.x, b.y];
+  cur[roll.thrown.id] = [exit.x, exit.y];
+  const snaps = [cur];
+  for (const frame of roll.frames) {
+    cur = { ...cur, ...frame };
+    snaps.push(cur);
+  }
+  return snaps;
+}
+
+/**
+ * コマ f（小数）の位置。前後のコマを つなぐ。コマは 1/30 秒ごとだが、画面は 1 秒に 60〜120 回
+ * 描くので、つながないと玉が止まっては飛ぶ動きになる。
+ */
+export function snapAt(snaps, f) {
+  const i = Math.min(snaps.length - 1, Math.max(0, Math.floor(f)));
+  const k = Math.min(1, Math.max(0, f - i));
+  const a = snaps[i];
+  const c = snaps[Math.min(snaps.length - 1, i + 1)];
+  const out = {};
+  for (const id in a) {
+    const p = a[id];
+    const q = c[id] || p;
+    out[id] = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  }
+  return out;
+}
