@@ -35,7 +35,10 @@ export const ROLL_DISTANCE = { min: 200, max: 960 };
 /** 転がりのブレーキ（単位/秒²）。 */
 export const ROLL_DECEL = 320;
 
-/** 首振り・上り下りの1往復の時間（ミリ秒）。支援者が選ぶ。 */
+/** 首振り・上り下りの1往復の時間（ミリ秒）。支援者がスライダーで選ぶ（lib/speed.js）。 */
+export const SWEEP_RANGE_MS = Object.freeze({ slow: 6400, fast: 3300 });
+export const SWEEP_DEFAULT_MS = 4600;
+/** 前の段の名前（スライダーにする前に保存された設定を読みかえる）。 */
 export const SWEEP_PERIOD_MS = { slow: 6400, normal: 4600, fast: 3300 };
 
 export const TEAMS = ["red", "blue"];

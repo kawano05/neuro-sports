@@ -25,8 +25,10 @@
 
 import { writable, get } from "svelte/store";
 import { prefs, audio } from "./app.js";
+import { clampPeriod } from "./speed.js";
 
-export const SCAN_MS_OPTIONS = [1200, 1600, 2400, 3200];
+/** 光が移る間（ms）。この端末の設定のスライダーで選ぶ（lib/speed.js）。 */
+export const SCAN_RANGE_MS = Object.freeze({ slow: 3200, fast: 1200 });
 export const SCAN_FEEDBACK = ["none", "tick", "speak"];
 export const DEFAULT_SCAN_MS = 1600;
 const GUARD_MS = 700;
@@ -85,7 +87,7 @@ export function scanGroup(node, enabled = true) {
 
   function schedule() {
     clearTimeout(timer);
-    const ms = SCAN_MS_OPTIONS.includes(get(prefs).scanMs) ? get(prefs).scanMs : DEFAULT_SCAN_MS;
+    const ms = clampPeriod(SCAN_RANGE_MS, get(prefs).scanMs) ?? DEFAULT_SCAN_MS;
     timer = setTimeout(() => {
       if (!busy()) show(index + 1, true);
       schedule();

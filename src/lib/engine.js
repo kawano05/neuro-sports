@@ -14,7 +14,9 @@ import {
   OUT,
   OUTS_PER_HALF,
   RESULT_MS,
+  SPIN_DEFAULT_MS,
   SPIN_PERIOD_MS,
+  SPIN_RANGE_MS,
   advanceRunners,
   contactQuality,
   firstSweetAt,
@@ -23,7 +25,9 @@ import {
   simulateHit,
 } from "./games/baseball.js";
 import {
+  SWEEP_DEFAULT_MS,
   SWEEP_PERIOD_MS,
+  SWEEP_RANGE_MS,
   TEAMS,
   aimAt,
   autoPower,
@@ -33,6 +37,7 @@ import {
   scoreEnd,
   simulateThrow,
 } from "./games/boccia.js";
+import { clampPeriod, periodFrom } from "./speed.js";
 
 export const GAMES = ["baseball", "boccia"];
 
@@ -53,9 +58,22 @@ export const MAX_PLAYING = 8;
 export const MAX_IN_ROOM = 20;
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  baseball: Object.freeze({ speed: "normal", width: "wide", format: "atbats", innings: 2, atBats: 2, rotate: "auto", cue: true }),
-  boccia: Object.freeze({ speed: "normal", presses: 2, balls: 3, guide: true, cue: true }),
+  // speed は1周（1往復）の ms（スライダー）。
+  baseball: Object.freeze({ speed: SPIN_DEFAULT_MS, width: "wide", format: "atbats", innings: 2, atBats: 2, rotate: "auto", cue: true }),
+  boccia: Object.freeze({ speed: SWEEP_DEFAULT_MS, presses: 2, balls: 3, guide: true, cue: true }),
 });
+
+/** 遊びごとの速さの範囲と、前の段の名前の表。 */
+const SPEED = {
+  baseball: { range: SPIN_RANGE_MS, legacy: SPIN_PERIOD_MS, fallback: SPIN_DEFAULT_MS },
+  boccia: { range: SWEEP_RANGE_MS, legacy: SWEEP_PERIOD_MS, fallback: SWEEP_DEFAULT_MS },
+};
+
+/** 設定の速さ → ms（前の段の名前・範囲の外・数でないものも、ここで読みかえる）。 */
+export function speedPeriod(game, value) {
+  const { range, legacy, fallback } = SPEED[game];
+  return periodFrom(range, value, legacy, fallback);
+}
 
 /** 押しても数えない、交代した直後の時間（前の人の押しが重なって入らないように）。 */
 export const TURN_GUARD_MS = 900;
@@ -88,6 +106,7 @@ function mergeSettings(saved) {
   const out = {};
   for (const game of GAMES) {
     out[game] = { ...DEFAULT_SETTINGS[game], ...(saved?.[game] || {}) };
+    out[game].speed = speedPeriod(game, out[game].speed);
   }
   return out;
 }
@@ -241,8 +260,11 @@ function apply(s, action, now, rng) {
       return true;
     }
     case "settings": {
-      const { game, key, value } = action;
+      const { game, key } = action;
       if (!GAMES.includes(game) || !(key in DEFAULT_SETTINGS[game])) return false;
+      // 速さは数（ms）だけ受ける。範囲に収め、刻みにそろえる。
+      const value = key === "speed" ? clampPeriod(SPEED[game].range, action.value) : action.value;
+      if (value === null) return false;
       if (s.settings[game][key] === value) return false;
       s.settings[game][key] = value;
       if (s.screen === "game" && s.game === game) onSettingsChanged(s, now);
@@ -405,7 +427,7 @@ function pickBatter(s, team, afterId, skip = null) {
 
 function startBaseball(s, now) {
   const set = s.settings.baseball;
-  const period = SPIN_PERIOD_MS[set.speed] || SPIN_PERIOD_MS.normal;
+  const period = speedPeriod("baseball", set.speed);
   const mode = BASEBALL_FORMATS.includes(set.format) ? set.format : "atbats";
   const teams = baseballTeams(s);
   s.baseball = {
@@ -626,7 +648,7 @@ function onSettingsChanged(s, now) {
   if (s.game === "baseball" && s.baseball) {
     const bb = s.baseball;
     const set = s.settings.baseball;
-    const period = SPIN_PERIOD_MS[set.speed] || SPIN_PERIOD_MS.normal;
+    const period = speedPeriod("baseball", set.speed);
     if (bb.phase === "spin" && period !== bb.period) {
       // 円盤の今の角度はそのままに、速さだけ変える（ボールが跳ばない）。
       const fraction = offsetFromSweet(now, bb.sweetAt, bb.period) / bb.period;
@@ -638,7 +660,15 @@ function onSettingsChanged(s, now) {
   if (s.game === "boccia" && s.boccia) {
     const bc = s.boccia;
     const set = s.settings.boccia;
-    bc.period = SWEEP_PERIOD_MS[set.speed] || SWEEP_PERIOD_MS.normal;
+    const period = speedPeriod("boccia", set.speed);
+    if (period !== bc.period) {
+      // 首振り・上り下りの今の位置はそのままに、速さだけ変える（矢印が跳ばない）。
+      // スライダーで細かく変えられるようになったので、野球の円盤と同じにした。
+      const keep = (t0) => now - ((((now - t0) % bc.period) + bc.period) % bc.period / bc.period) * period;
+      if (bc.phase === "aim") bc.aimT0 = keep(bc.aimT0);
+      if (bc.phase === "power" && bc.powerT0 != null) bc.powerT0 = keep(bc.powerT0);
+      bc.period = period;
+    }
     bc.presses = set.presses === 1 ? 1 : 2;
     bc.guide = !!set.guide;
     if (bc.phase === "power" && bc.presses === 1) {
@@ -663,7 +693,7 @@ function startBoccia(s, now, rng) {
     jack: null,
     balls: [],
     current: { team: "red", ballId: null },
-    period: SWEEP_PERIOD_MS[set.speed] || SWEEP_PERIOD_MS.normal,
+    period: speedPeriod("boccia", set.speed),
     presses: set.presses === 1 ? 1 : 2,
     guide: !!set.guide,
     aimT0: now,

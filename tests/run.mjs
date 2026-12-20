@@ -12,6 +12,7 @@ import {
   HOME,
   OUT,
   SPIN_PERIOD_MS,
+  SPIN_RANGE_MS,
 } from "../src/lib/games/baseball.js";
 import {
   BALL_R,
@@ -34,8 +35,10 @@ import {
   rollSnapshots,
   snapAt,
   ROLL_DECEL,
+  SWEEP_RANGE_MS,
 } from "../src/lib/games/boccia.js";
-import { RAMP_DROP_MS } from "../src/lib/engine.js";
+import { clampPeriod, periodAt, positionOf, periodFrom } from "../src/lib/speed.js";
+import { RAMP_DROP_MS, speedPeriod } from "../src/lib/engine.js";
 import { loadPrefs, savePrefs, DEFAULT_PREFS } from "../src/lib/prefs.js";
 import { createState, reduce, activePlayers, playerById, TURN_GUARD_MS, MAX_PLAYING, MAX_IN_ROOM, PLAYER_COLORS, WATCH_COLOR, roomHasSpace } from "../src/lib/engine.js";
 import { rb, plain } from "../src/lib/text.js";
@@ -1005,6 +1008,89 @@ testAsync("押しの連打は数えない。時計が合う前の押しは、時
   assert.equal(typeof sent.filter((m) => m.type === "press").at(-1).t, "number");
   g.leave();
   h.leave();
+});
+
+// ---------------------------------------------------------------------
+// 速さのスライダー（lib/speed.js）
+// ---------------------------------------------------------------------
+
+test("速さのスライダー: 左はしが遅い・右はしが速い、位置と ms が行き来できる", () => {
+  for (const range of [SPIN_RANGE_MS, SWEEP_RANGE_MS, { slow: 3200, fast: 1200 }]) {
+    assert.equal(periodAt(range, 0), range.slow);
+    assert.equal(periodAt(range, 1), range.fast);
+    assert.equal(positionOf(range, range.slow), 0);
+    assert.equal(positionOf(range, range.fast), 1);
+    let prev = Infinity;
+    for (let i = 0; i <= 100; i += 1) {
+      const ms = periodAt(range, i / 100);
+      assert.ok(ms <= prev, "右へ動かすほど速く（ms が小さく）なる");
+      assert.equal(ms % 10, 0, "10ms 刻み");
+      // 位置 → ms → 位置 が、スライダーの1目もり（1/100）より大きくずれない。
+      assert.ok(Math.abs(positionOf(range, ms) - i / 100) <= 0.01 + 1e-9, `i=${i}`);
+      prev = ms;
+    }
+  }
+});
+
+test("速さのスライダー: 速さ（1/ms）に比例するので、速い側でも急に速くならない", () => {
+  // 1目もり（1/100）動かしたときの速さの変わり方が、左はしと右はしで同じ（10ms 刻みのずれだけ）。
+  const r = SPIN_RANGE_MS;
+  const rate = (p) => 1000 / periodAt(r, p);
+  const left = rate(0.1) - rate(0);
+  const right = rate(1) - rate(0.9);
+  assert.ok(Math.abs(left - right) / right < 0.03, `left=${left} right=${right}`);
+});
+
+test("速さ: 範囲の外・数でないものは、収めるか受けない", () => {
+  assert.equal(clampPeriod(SPIN_RANGE_MS, 99999), SPIN_RANGE_MS.slow);
+  assert.equal(clampPeriod(SPIN_RANGE_MS, 10), SPIN_RANGE_MS.fast);
+  assert.equal(clampPeriod(SPIN_RANGE_MS, 4644), 4640);
+  for (const bad of ["normal", "", null, undefined, true, NaN, {}, "abc"]) assert.equal(clampPeriod(SPIN_RANGE_MS, bad), null, String(bad));
+  assert.equal(periodFrom(SPIN_RANGE_MS, "nope", {}, 4600), 4600);
+});
+
+test("速さ: 前の段の名前で保存された設定は、その秒数に読みかえる", () => {
+  assert.equal(speedPeriod("baseball", "slowest"), 12000);
+  assert.equal(speedPeriod("baseball", "normal"), 4600);
+  assert.equal(speedPeriod("boccia", "fast"), 3300);
+  assert.equal(speedPeriod("boccia", "toString"), 4600, "名前の表の、もとからある名前は読まない");
+  const s = createState({ settings: { baseball: { speed: "slower" }, boccia: { speed: "slow" } } });
+  assert.equal(s.settings.baseball.speed, 8000);
+  assert.equal(s.settings.boccia.speed, 6400);
+  assert.equal(createState().settings.baseball.speed, 4600);
+});
+
+test("速さ: 設定で変えると数（ms）で入り、範囲の外は収める。数でないものは受けない", () => {
+  let s = room(["a"]);
+  s = reduce(s, { type: "settings", game: "baseball", key: "speed", value: 7044 }, 0);
+  assert.equal(s.settings.baseball.speed, 7040);
+  s = reduce(s, { type: "settings", game: "baseball", key: "speed", value: 1 }, 0);
+  assert.equal(s.settings.baseball.speed, SPIN_RANGE_MS.fast);
+  const before = s.settings.baseball.speed;
+  s = reduce(s, { type: "settings", game: "baseball", key: "speed", value: "fast" }, 0);
+  assert.equal(s.settings.baseball.speed, before);
+  s = reduce(s, { type: "settings", game: "boccia", key: "speed", value: 5000 }, 0);
+  assert.equal(s.settings.boccia.speed, 5000);
+});
+
+test("速さ: 試合の途中で変えても、円盤とボッチャの向きは跳ばない", () => {
+  let s = room(["a"]);
+  s = reduce(s, { type: "start", game: "baseball" }, 1000);
+  const t = 5321;
+  const before = offsetFromSweet(t, s.baseball.sweetAt, s.baseball.period) / s.baseball.period;
+  s = reduce(s, { type: "settings", game: "baseball", key: "speed", value: 9000 }, t);
+  assert.equal(s.baseball.period, 9000);
+  const after = offsetFromSweet(t, s.baseball.sweetAt, s.baseball.period) / s.baseball.period;
+  assert.ok(Math.abs(before - after) < 1e-9);
+
+  let b = room(["a"]);
+  b = reduce(b, { type: "start", game: "boccia" }, 0);
+  assert.equal(b.boccia.phase, "aim");
+  const u = 3777;
+  const aim0 = aimAt(u, b.boccia.aimT0, b.boccia.period);
+  b = reduce(b, { type: "settings", game: "boccia", key: "speed", value: 3300 }, u);
+  assert.equal(b.boccia.period, 3300);
+  assert.ok(Math.abs(aimAt(u, b.boccia.aimT0, b.boccia.period) - aim0) < 1e-6);
 });
 
 for (const { name, fn } of asyncTests) {
