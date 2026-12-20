@@ -54,7 +54,7 @@
 
 <main class="room">
   <header class="bar">
-    <button class="btn small" type="button" onclick={() => session.leave()}>{@html rb("でる")}</button>
+    <button class="btn small" type="button" onclick={() => session.leave()}>{@html rb("もどる")}</button>
     {#if code}
       <div class="code" aria-label={`へやの ばんごう ${code.split("").join(" ")}`}>
         <span class="code-label">{@html rb("部屋[へや]の 番号[ばんごう]")}</span>
