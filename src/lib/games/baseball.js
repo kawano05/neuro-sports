@@ -40,11 +40,15 @@ export const SPIN_DEFAULT_MS = 4600;
 export const SPIN_PERIOD_MS = { slowest: 12000, slower: 8000, slow: 6000, normal: 4600, fast: 3400 };
 
 /**
- * 当たる広さ（あたる ところの、真ん中から前後の時間、ミリ秒）。
+ * 当たる広さ（円盤の上の「あたる ところ」の、真ん中から前後の角度、度）。
+ * 円盤の速さとは別に決める。速さを変えても、円盤の帯の広さは変わらない（遅くすると、帯を通る時間が長くなるだけ）。
  * always は円盤のどこにあっても当たる（半周 = 前後いっぱい）。
- * 2026-11-25 に広げた（ひろい ±0.6 → ±0.9秒）。円盤もゆっくりにしたので、帯の角度は ふつうの速さで ±64° → ±70°。
+ *
+ * 2026-12-21 に時間（ms）から角度にした。前は時間で持っていたので、速さのスライダーを動かすと帯の広さも変わっていた。
+ * 角度は、前の時間を既定の速さ（1周 4.6秒）で角度にしたもの: せまい ±0.3秒 = ±23.5°、ふつう ±0.55秒 = ±43°、ひろい ±0.9秒 = ±70.4°。
+ * （2026-11-25 に ひろい を ±0.6 → ±0.9秒に広げた。）
  */
-export const HIT_WIDTH_MS = { narrow: 300, normal: 550, wide: 900, always: Infinity };
+export const HIT_WIDTH_DEG = { narrow: 24, normal: 43, wide: 70, always: 180 };
 
 /** 結果。0 はアウト、1〜4 は何塁打か。 */
 export const OUT = 0;
@@ -179,13 +183,14 @@ function heightAt(d, arcs) {
 }
 
 /**
- * 実際に使う当たる広さ。半周より広くはしない（隣の周回と重ならない）。
- * @param {string} width HIT_WIDTH_MS のキー
+ * 当たる広さを、いまの速さで時間（ms、真ん中から前後）にしたもの。押したずれ（ms）と比べるのに使う。
+ * 半周より広くはしない（隣の周回と重ならない）。
+ * @param {string} width HIT_WIDTH_DEG のキー
  * @param {number} period 円盤の1周（ms）
  */
 export function hitWindowMs(width, period) {
-  const w = HIT_WIDTH_MS[width] ?? HIT_WIDTH_MS.normal;
-  return Math.min(w, period / 2);
+  const deg = Math.min(180, HIT_WIDTH_DEG[width] ?? HIT_WIDTH_DEG.normal);
+  return (deg / 360) * period;
 }
 
 /**

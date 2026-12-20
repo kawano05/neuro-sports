@@ -84,6 +84,18 @@ test("当たりのよさ: 真ん中が 1、端が 0、外は空振り", () => {
   assert.equal(contactQuality(401, 400), null);
 });
 
+test("当たる広さは円盤の角度: 速さを変えても帯の広さ（角度）は変わらない", () => {
+  for (const width of ["narrow", "normal", "wide", "always"]) {
+    const deg = (period) => (hitWindowMs(width, period) / period) * 360;
+    const base = deg(SPIN_RANGE_MS.slow);
+    for (const period of [SPIN_RANGE_MS.fast, 4600, 7000, SPIN_RANGE_MS.slow]) {
+      assert.ok(Math.abs(deg(period) - base) < 1e-9, `${width} ${period}`);
+    }
+  }
+  // 既定の速さ（1周 4.6秒）では、前の時間とほぼ同じ（ひろい ±0.9秒）。
+  assert.ok(Math.abs(hitWindowMs("wide", 4600) - 900) < 10);
+});
+
 test("「いつでも」は、円盤のどこでも当たる", () => {
   const period = SPIN_PERIOD_MS.normal;
   const w = hitWindowMs("always", period);
@@ -1080,6 +1092,8 @@ test("速さ: 試合の途中で変えても、円盤とボッチャの向きは
   const before = offsetFromSweet(t, s.baseball.sweetAt, s.baseball.period) / s.baseball.period;
   s = reduce(s, { type: "settings", game: "baseball", key: "speed", value: 9000 }, t);
   assert.equal(s.baseball.period, 9000);
+  // 当たる帯の角度は、速さを変えても同じ（ひろい ±70°）。
+  assert.ok(Math.abs((s.baseball.window / s.baseball.period) * 360 - 70) < 1e-9);
   const after = offsetFromSweet(t, s.baseball.sweetAt, s.baseball.period) / s.baseball.period;
   assert.ok(Math.abs(before - after) < 1e-9);
 
