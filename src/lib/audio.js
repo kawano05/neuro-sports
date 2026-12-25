@@ -18,6 +18,7 @@ let ctx = null;
 let master = null;
 let noise = null;
 let bright = null;
+let pressedAt = -Infinity;
 
 /** 利用者の操作の中で呼ぶ（iPad は、操作のあとでないと音が出ない）。 */
 export function unlock() {
@@ -34,13 +35,20 @@ export function unlock() {
     bright = ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
   }
   if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  pressedAt = performance.now();
 }
+
+/**
+ * 音が出せるか。止まっているあいだ（iPad で別のアプリから戻ったあとなど）に予約すると、次に押したとき一度に鳴る。
+ * 押した直後は、まだ動き出す途中でも鳴らす（その押しの音を落とさないため）。
+ */
+const awake = () => ctx && (ctx.state === "running" || performance.now() - pressedAt < 200);
 
 /** いまから delay 秒後の、音の時計の時刻。 */
 const after = (delay) => ctx.currentTime + Math.max(0, delay);
 
 function tone(delay, frequency, gain, type = "sine", decay = 0.18) {
-  if (!ctx) return;
+  if (!awake()) return;
   const at = after(delay);
   const osc = ctx.createOscillator();
   const env = ctx.createGain();
@@ -57,7 +65,7 @@ function tone(delay, frequency, gain, type = "sine", decay = 0.18) {
 }
 
 function hiss(delay, duration, frequency, { gain = EFFECT, type = "bandpass", q = 1, sweepTo = frequency } = {}) {
-  if (!ctx) return;
+  if (!awake()) return;
   const at = after(delay);
   const src = ctx.createBufferSource();
   const filter = ctx.createBiquadFilter();
