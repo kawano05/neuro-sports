@@ -18,10 +18,10 @@
     ["ボッチャ", [
       { key: "sweepMs", label: "ランプの速さ", range: SWEEP_RANGE, unit: "1往復" },
       { key: "balls", label: "玉の数", options: [[1, "1"], [3, "3"], [6, "6"]] },
+      { key: "cue", label: "タイミングの合図音", options: OFF_ON },
     ]],
     ["音", [
       { key: "volume", label: "音の大きさ", options: [["small", "小さめ"], ["mid", "ふつう"], ["large", "大きめ"]] },
-      { key: "cue", label: "タイミングの合図音", options: OFF_ON },
       { key: "speech", label: "結果の読み上げ", options: OFF_ON },
     ]],
     ["光るボタン", [

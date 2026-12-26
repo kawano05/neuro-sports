@@ -3,7 +3,7 @@
 //
 // 大きさは neuro で測って決めたもの。合図（CUE）は声より少し小さく、はっきり聞こえる。
 // 「耳の聞こえにくい子も多いので、パキッとした高い音に」（2026-10-21 の打ち合わせ）を受けて、
-// 押しどきの「ポーン」は倍音を足す。前ぶれの「ピッ」は約9dB小さい純音。効果音は合図を覆わない大きさ。
+// 押しどきの「ポーン」は倍音を足す。効果音は合図を覆わない大きさ。
 // 強すぎる音は発作につながりうるので、大きさは支援者が3段で選ぶ。
 // =====================================================================
 
@@ -84,11 +84,8 @@ function hiss(delay, duration, frequency, { gain = EFFECT, type = "bandpass", q 
   src.stop(at + duration + 0.02);
 }
 
-/** 合図。now は押しどきの「ポーン」、tick は前ぶれの「ピッ」。 */
-export function cue(kind, delayMs) {
-  if (kind === "now") tone(delayMs / 1000, 880, CUE, "bright");
-  else tone(delayMs / 1000, 660, CUE * 0.36);
-}
+/** 押しどきの合図「ポーン」。 */
+export const cue = (delayMs) => tone(delayMs / 1000, 880, CUE, "bright");
 
 /** やさしい楽器の音（木琴に近い）。 */
 export function chime(frequency, delay = 0) {

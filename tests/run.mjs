@@ -19,8 +19,13 @@ const steady = () => 0.25;
 
 const SET = { spinMs: 6000, atBats: 2 };
 const GAME = B.newGame(0, SET);
-/** まっすぐ打てる押しどき（合図の「ポーン」）。 */
-const STRAIGHT = B.cuesBetween(GAME, 0, 1e6).find((c) => c.kind === "now").at;
+/** 時刻 t のあとの、まっすぐ打てる押しどき。ボールが左のふちへ来る少し前後だけを探す。 */
+function straightFrom(g, t) {
+  const front = g.frontAt + Math.ceil((t + 250 - g.frontAt) / g.period) * g.period;
+  const off = (at) => Math.abs(B.contact(g, at)?.spray ?? Infinity);
+  return Array.from({ length: 100 }, (_, i) => front - 250 + i * 4).reduce((a, b) => (off(b) < off(a) ? b : a));
+}
+const STRAIGHT = straightFrom(GAME, 0);
 
 // --- 野球: バットとボール -------------------------------------------------
 
@@ -65,7 +70,7 @@ test("バットはなめらかに1周して、構えに戻る", () => {
   near(prev, B.batAngle(0) - 360, 1);
 });
 
-test("早く振ると左、合図で振るとまっすぐ、遅く振ると右へ飛ぶ", () => {
+test("早く振ると左、ちょうどよいとまっすぐ、遅く振ると右へ飛ぶ", () => {
   near(B.contact(GAME, STRAIGHT).spray, 0, 1.5);
   const sprays = [-300, -200, -100, 0, 100, 200, 300].map((d) => B.contact(GAME, STRAIGHT + d).spray);
   sprays.reduce((a, b) => (assert.ok(b > a), b));
@@ -79,7 +84,7 @@ test("先っぽに当たると、芯より弱い", () => {
 
 // --- 野球: 飛んだボール -----------------------------------------------------
 
-test("合図どおりに振って、ばらつきが無ければホームラン", () => {
+test("まっすぐ打って、ばらつきが無ければホームラン", () => {
   const f = B.flight(B.contact(GAME, STRAIGHT), steady);
   assert.equal(f.n, 4);
   assert.ok(Math.max(...f.frames.map((p) => p[2])) > 80, "高く上がる");
@@ -124,8 +129,7 @@ function playOut(g, t, rng) {
 test("決めた数だけ打つと終わり、点は何塁打かの合計", () => {
   let [g, t] = playOut(GAME, STRAIGHT, steady);
   assert.deepEqual([g.phase, g.score, g.log], ["spin", 4, [4]]);
-  const next = B.cuesBetween(g, t, 1e6).find((c) => c.kind === "now").at;
-  [g] = playOut(g, next, steady);
+  [g] = playOut(g, straightFrom(g, t), steady);
   assert.deepEqual([g.phase, g.score, g.log], ["done", 8, [4, 4]]);
 });
 
@@ -149,19 +153,9 @@ test("振っているあいだと、飛んでいるあいだの押しは数え�
 test("「ずっと」は終わらない", () => {
   let g = B.newGame(0, { ...SET, atBats: 0 });
   let t = 0;
-  for (let i = 0; i < 12; i += 1) [g, t] = playOut(g, B.cuesBetween(g, t, 1e9).find((c) => c.kind === "now").at, steady);
+  for (let i = 0; i < 12; i += 1) [g, t] = playOut(g, straightFrom(g, t), steady);
   assert.equal(g.phase, "spin");
   assert.equal(g.log.length, 12);
-});
-
-test("合図は、押しどきの前に「ピッ」が2つ、同じ間で「ポーン」", () => {
-  const cues = B.cuesBetween(GAME, STRAIGHT - 1400, STRAIGHT).sort((a, b) => a.at - b.at);
-  assert.deepEqual(cues.map((c) => c.kind), ["tick", "tick", "now"]);
-  near(cues[1].at - cues[0].at, cues[2].at - cues[1].at, 0.01);
-  // 細かく区切って見ても、抜けも重なりもない。
-  let count = 0;
-  for (let t = 0; t < 60000; t += 16) count += B.cuesBetween(GAME, t, t + 16).length;
-  near(count, 30, 2);
 });
 
 test("途中で円盤の速さを変えても、ボールの位置は跳ばない", () => {
@@ -176,7 +170,7 @@ test("途中で円盤の速さを変えても、ボールの位置は跳ばな�
 const JACK = { x: 300, y: 285 };
 
 test("転がる距離は、どの向きでも同じ", () => {
-  for (const angle of [-20, -7, 0, 12, 20]) {
+  for (const angle of [-C.AIM_MAX, -7, 0, 12, C.AIM_MAX]) {
     const far = { x: 300, y: 20 };
     const [b] = C.roll(far, [], angle).balls;
     const exit = C.fromTable(C.RAMP.exit, angle);
@@ -217,7 +211,7 @@ test("ジャックは、首振りでねらえて、玉が届く所に置かれ�
   for (let i = 0; i < 200; i += 1) {
     const g = C.newGame(0, { sweepMs: 4600, balls: 3 }, rng);
     const [cue] = C.cuesBetween(g, 0, 4600);
-    const thrown = C.press(g, cue.at);
+    const thrown = C.press(g, cue);
     const [b] = thrown.roll.balls;
     assert.ok(Math.hypot(b.x - thrown.roll.jack.x, b.y - thrown.roll.jack.y) < 90, "合図で放すと、ジャックのそばに止まる");
   }

@@ -9,8 +9,8 @@ export const DEFAULTS = Object.freeze({
   atBats: 5, // 野球: 打つ数（0 は ずっと）
   sweepMs: 4600, // ボッチャ: ランプの1往復
   balls: 6, // ボッチャ: 投げる数
+  cue: true, // ボッチャ: ジャックを向いたときの合図音
   volume: "mid", // small | mid | large
-  cue: true, // タイミングの合図音
   speech: false, // 読み上げ
   scanFeedback: "none", // 光が移ったとき: none | tick（小さな音）| speak（ことばを読む）
   scanMs: 1600, // 光が移る間

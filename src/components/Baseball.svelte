@@ -11,7 +11,7 @@
   import { rb, HIT_LABELS } from "../lib/text.js";
   import {
     BALL, BAT, BOX, DISC, FENCE_R, FOUL, HOME, INFIELD_R, LINE_R, OUT, POCKETS, POCKET_R, RESULT_MS, STOP_MS, WALL,
-    ballAt, batNow, configure, cuesBetween, discAngle, fenceR, fieldPoint, flightNow, newGame, press as swing, tick,
+    ballAt, batNow, configure, discAngle, fenceR, fieldPoint, flightNow, newGame, press as swing, tick,
   } from "../lib/baseball.js";
   import EndCard from "./EndCard.svelte";
 
@@ -20,15 +20,12 @@
   let now = $state(performance.now());
   let g = $state.raw(newGame(performance.now(), get(prefs)));
 
-  gameLoop(
-    (t) => {
-      now = t;
-      const next = tick(configure(g, t, $prefs), t);
-      if (next.phase !== g.phase) onPhase(next);
-      g = next;
-    },
-    (from, to) => cuesBetween(g, from, to)
-  );
+  gameLoop((t) => {
+    now = t;
+    const next = tick(configure(g, t, $prefs), t);
+    if (next.phase !== g.phase) onPhase(next);
+    g = next;
+  });
 
   function onPhase({ phase, n, score }) {
     if (phase === "result") {
@@ -88,7 +85,7 @@
 
   let w = $state(1);
   let h = $state(1);
-  const NEAR = { x: 423, y: 931, w: 180, h: 118 };
+  const NEAR = { x: 418, y: 931, w: 180, h: 118 };
   const FAR = { x: 20, y: 170, w: 960, h: 880 };
   const view = $derived.by(() => {
     const k = ease(clamp01((sinceHit - STOP_MS) / 620)) * (1 - ease(clamp01((sinceResult - RESULT_MS + 700) / 700)));
@@ -144,17 +141,17 @@
 
     <!-- 本塁まわり（座標はバットの軸が原点） -->
     <g transform={`translate(${BOX.x} ${BOX.y}) scale(${BOX.s})`}>
-      <ellipse cx="150" cy="-20" rx="340" ry="240" fill="#E2B57E" stroke="#C9965C" stroke-width="6" />
+      <ellipse cx="128" cy="-20" rx="318" ry="225" fill="#E2B57E" stroke="#C9965C" stroke-width="6" />
       <rect x="-80" y="-150" width="130" height="290" rx="6" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.9" />
       <g transform={`translate(${DISC.x} ${DISC.y})`}>
-        <path d="M-212 -118 L212 -118 L212 78 L0 214 L-212 78 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="6" stroke-linejoin="round" />
+        <path d="M-165 -92 L165 -92 L165 61 L0 167 L-165 61 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="6" stroke-linejoin="round" />
         <circle r={DISC.r + 32} fill="#FFF3D6" stroke="#1A1A1A" stroke-width="7" />
         <g transform={`rotate(${-discAngle(g, now)})`} stroke="#D9C49A" stroke-linecap="round">
           {#each [0, 30, 60, 90, 120, 150] as a}
             <path d={`M${-DISC.r - 18} 0 H${DISC.r + 18}`} stroke-width="5" transform={`rotate(${a})`} />
           {/each}
           <circle r={DISC.r} fill="none" stroke-width="3" />
-          <circle r="34" fill="#1A1A1A" stroke="none" />
+          <circle r="25" fill="#1A1A1A" stroke="none" />
         </g>
       </g>
 

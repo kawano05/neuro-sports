@@ -16,11 +16,11 @@ export const JACK_R = 21;
 export const TURNTABLE = { x: 300, y: 1035 };
 export const RAMP = { exit: 150, start: 85 };
 /** 首振りの片側の角度（度）。 */
-export const AIM_MAX = 20;
+export const AIM_MAX = 18;
 /** 首振り1往復の時間（ms）。支援者がスライダーで選ぶ。 */
 export const SWEEP_RANGE = { slow: 6400, fast: 3300 };
 /** 出口から止まるまでに転がる距離と、転がりのブレーキ（単位/秒²）。 */
-export const ROLL = 600;
+export const ROLL = 720;
 const DECEL = 320;
 const EXIT_SPEED = Math.sqrt(2 * DECEL * ROLL);
 /** ランプを下りる時間。止まった所から一定に速くなり、出口での速さが転がりはじめにつながる。 */
@@ -145,7 +145,7 @@ export function configure(g, now, set) {
   return { ...g, total: set.balls, period: set.sweepMs, aimT0: now - ((now - g.aimT0) / g.period) * set.sweepMs };
 }
 
-/** (from, to] に鳴らす合図。ランプがジャックのほうを向いた瞬間に「ポーン」。 */
+/** (from, to] で、ランプがジャックのほうを向く時刻（合図の「ポーン」を鳴らす）。 */
 export function cuesBetween(g, from, to) {
   if (g.phase !== "aim") return [];
   const quarter = Math.atan2(g.jack.x - TURNTABLE.x, TURNTABLE.y - g.jack.y) / RAD / AIM_MAX / 4;
@@ -153,6 +153,5 @@ export function cuesBetween(g, from, to) {
   return [quarter, 0.5 - quarter]
     .map((phase) => g.aimT0 + phase * g.period)
     .map((base) => base + (Math.floor((from - base) / g.period) + 1) * g.period)
-    .filter((at) => at <= to && at > g.startedAt)
-    .map((at) => ({ kind: "now", at }));
+    .filter((at) => at <= to && at > g.startedAt);
 }

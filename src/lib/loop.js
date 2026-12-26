@@ -8,7 +8,7 @@ const AHEAD_MS = 120;
 
 /**
  * @param {(now:number) => void} step
- * @param {(from:number, to:number) => Array<{kind:"tick"|"now", at:number}>} cues
+ * @param {(from:number, to:number) => number[]} [cues] 合図を鳴らす時刻
  */
 export function gameLoop(step, cues) {
   onMount(() => {
@@ -17,7 +17,7 @@ export function gameLoop(step, cues) {
     const frame = () => {
       const now = performance.now();
       step(now);
-      if (get(prefs).cue) for (const { kind, at } of cues(Math.max(booked, now), now + AHEAD_MS)) audio.cue(kind, at - now);
+      if (cues && get(prefs).cue) for (const at of cues(Math.max(booked, now), now + AHEAD_MS)) audio.cue(at - now);
       booked = now + AHEAD_MS;
       raf = requestAnimationFrame(frame);
     };

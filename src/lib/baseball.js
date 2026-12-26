@@ -25,7 +25,7 @@ export const BALL = 24;
 export const BAT = { r: 12, grip: 40, tip: 160 };
 const GAP = BALL + BAT.r;
 /** 円盤。左のふちを、ボールが上（投手側）から下（捕手側）へ通る。 */
-export const DISC = { x: 265, y: -GAP - 8, r: 170 };
+export const DISC = { x: 220, y: -GAP - 8, r: 125 };
 
 /** 円盤が1周する時間（ms）。支援者がスライダーで選ぶ。 */
 export const SPIN_RANGE = { slow: 12000, fast: 3400 };
@@ -296,20 +296,4 @@ export function tick(g, now) {
 export function configure(g, now, { spinMs, atBats }) {
   if (g.phase !== "spin" || g.hit || (g.period === spinMs && g.atBats === atBats)) return g;
   return { ...g, atBats, period: spinMs, frontAt: now + ((g.frontAt - now) / g.period) * spinMs };
-}
-
-/** まっすぐ打てる押しどきが、左のふちを通る時刻から何 ms 後か。 */
-const straightAfter = (period) => (Math.asin((-GAP - DISC.y) / DISC.r) / (2 * Math.PI)) * period - FRONT_MS;
-
-/** (from, to] に鳴らす合図。押しどきに「ポーン」、その前に「ピッ」を2つ。 */
-export function cuesBetween(g, from, to) {
-  if (g.phase !== "spin" || g.hit) return [];
-  const beat = Math.min(g.period / 4, 650);
-  const cues = [];
-  for (const [kind, lead] of [["tick", 2 * beat], ["tick", beat], ["now", 0]]) {
-    const base = g.frontAt + straightAfter(g.period) - lead;
-    const at = base + (Math.floor((from - base) / g.period) + 1) * g.period;
-    if (at <= to && at > g.ballFrom) cues.push({ kind, at });
-  }
-  return cues;
 }
