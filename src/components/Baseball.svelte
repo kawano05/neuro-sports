@@ -300,15 +300,16 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 6px;
-    margin: 0;
+    gap: 8px;
+    margin: 0 0 4px;
     padding: 0;
     list-style: none;
   }
   .hits li {
-    padding: 2px 12px;
+    padding: 4px 14px;
     border: 2px solid var(--ink);
     border-radius: 8px;
+    font-size: 1.25rem;
     font-weight: 800;
   }
 </style>

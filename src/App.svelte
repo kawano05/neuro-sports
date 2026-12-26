@@ -77,8 +77,11 @@
 {#if Game}
   <main class="game">
     <div class="tools">
+      <!-- おわりの画面には「おわる」があるので、ここのは隠す。⚙ はホームと同じ右すみに置き、動かさない。 -->
+      {#if !$scanning}
+        <button class="btn" type="button" onclick={() => (screen = "home")}>おわる</button>
+      {/if}
       {@render gear()}
-      <button class="btn" type="button" onclick={() => (screen = "home")}>おわる</button>
     </div>
     <section class="stage" use:input.surface>
       {#key round}
@@ -143,7 +146,7 @@
     transform: translateY(6px);
     box-shadow: 0 1px 0 var(--line);
   }
-  @media (orientation: landscape) and (min-width: 900px) {
+  @media (orientation: landscape) and (min-width: 640px) {
     .game {
       grid-template: "stage tools" auto "stage press" minmax(0, 1fr) / minmax(0, 1fr) minmax(180px, 220px);
     }
