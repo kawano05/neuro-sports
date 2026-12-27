@@ -78,8 +78,10 @@ test("早く振ると左、ちょうどよいとまっすぐ、遅く振ると�
 });
 
 test("先っぽに当たると、芯より弱い", () => {
-  const tip = B.contact(GAME, STRAIGHT - 600);
-  assert.ok(tip.sweet < 0.7 && tip.power < B.contact(GAME, STRAIGHT).power);
+  // うんと早いと、同じまっすぐでも先っぽにかする。
+  const tip = B.contact(GAME, STRAIGHT - 800);
+  near(tip.spray, 0, 5);
+  assert.ok(tip.sweet < 0.7 && tip.power < 0.9 * B.contact(GAME, STRAIGHT).power);
 });
 
 // --- 野球: 飛んだボール -----------------------------------------------------
@@ -105,6 +107,25 @@ test("どの結果も出て、ボールは盤の上で止まる", () => {
     if (f.n === B.FOUL) assert.ok(Math.abs(Math.atan2(x - B.HOME.x, B.HOME.y - y)) > Math.PI / 4 - 0.01);
   }
   assert.deepEqual([...seen].sort(), [-1, 0, 1, 2, 3, 4]);
+});
+
+test("フェンスまで届けばヒット以上。左右へそれた当たりは、ほとんどフェンスの手前で止まる", () => {
+  const rng = seeded(11);
+  const rate = (from, to) => {
+    let reached = 0;
+    for (let i = 0; i < 300; i += 1) {
+      const f = B.flight(B.contact(GAME, STRAIGHT + from + rng() * (to - from)), rng);
+      const [x, y] = f.frames.at(-1);
+      const spray = (Math.atan2(x - B.HOME.x, B.HOME.y - y) * 180) / Math.PI;
+      if (Math.hypot(x - B.HOME.x, y - B.HOME.y) < B.fenceR(spray) - 12) continue;
+      reached += 1;
+      assert.ok(f.n !== B.OUT, "フェンスでアウトにならない");
+    }
+    return reached / 300;
+  };
+  assert.ok(rate(-120, 120) > 0.95);
+  assert.ok(rate(-700, -350) < 0.1);
+  assert.ok(rate(350, 800) < 0.1);
 });
 
 test("弱いゴロは内野でアウト、穴の上に転がるとアウト", () => {

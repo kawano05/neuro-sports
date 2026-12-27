@@ -8,7 +8,8 @@
 // 飛ぶ向きと強さは、重なった時のバットの角度・速さと、バットのどこに当たったかで決まる。
 //   早く振る → ボールがまだ前にあり、バットが回りきった所で当たる → 左へ
 //   遅く振る → ボールが手前に来ていて、バットが出はじめで当たる → 右へ
-//   先っぽに当たる → 弱い。線の外へ行けばファウル（打席に数えない）
+//   左右へそれるほど、また先っぽに当たるほど、弱くて飛ばない。線の外へ行けばファウル（打席に数えない）
+// アウトは、野手の穴に入った時と、内野で止まった時だけ。フェンスまで届けば、かならずヒット以上。
 //
 // 仕組みは、本塁の回転台とスイッチで打つ野球盤（ユニバーサル野球）を参考にした。
 // 名前・ロゴ・盤の絵や色・穴の並びは使っていない。
@@ -80,14 +81,14 @@ export function gapToBat(ball, angle) {
 /** いちばん力の伝わる所（芯）と、芯から外れて力が抜ける広さ。 */
 const SWEET = 98;
 const SWEET_SPAN = 95;
-/** 芯で当たったときの、ボールの速さ（本塁まわりの座標/秒）。これを力 1 とする。 */
-const FULL_SPEED = 5000;
+/** 芯で当たったときの、ボールの速さ（本塁まわりの座標/秒）。これを力 1（いちばん強い）とする。 */
+const FULL_SPEED = 4500;
 
 /**
  * 時刻 pressAt に振りはじめたとき、バットとボールが初めて重なる瞬間。重ならなければ null。
  * ボールは、当たった面と直角の向きへ、バットの速さではじかれる（円盤の動きも少し残る）。
  * @returns {{at:number, x:number, y:number, spray:number, power:number, sweet:number}|null}
- *   spray … 向き（度。センターが 0、左が負）、power … 強さ、sweet … 芯への近さ（0〜1）
+ *   spray … 向き（度。センターが 0、左が負）、power … 強さ（0〜1）、sweet … 芯への近さ（0〜1）
  */
 export function contact(g, pressAt) {
   for (let dt = 0; dt < SWING_MS; dt += 0.25) {
@@ -108,7 +109,7 @@ export function contact(g, pressAt) {
       x: BOX.x + ball.x * BOX.s,
       y: BOX.y + ball.y * BOX.s,
       spray: Math.atan2(v.x, -v.y) / RAD,
-      power: Math.hypot(v.x, v.y) / FULL_SPEED,
+      power: Math.min(1, Math.hypot(v.x, v.y) / FULL_SPEED),
       sweet,
     };
   }
@@ -132,25 +133,21 @@ export function fenceR(spray) {
   return LINE_R + (FENCE_R - LINE_R) * Math.cos(Math.min(45, Math.abs(spray)) * 2 * RAD);
 }
 
-/** フェンスの区画。真ん中ほど長打で、ヒットの区画のあいだにアウトの区画がある。 */
+/** フェンスの区画。真ん中ほど長打。よく飛んだ打球をアウトにしないよう、アウトの区画は置かない。 */
 export const WALL = [
-  { from: -45, to: -33, n: 1 },
-  { from: -33, to: -26, n: OUT },
-  { from: -26, to: -18, n: 2 },
-  { from: -18, to: -12, n: OUT },
+  { from: -45, to: -27, n: 1 },
+  { from: -27, to: -12, n: 2 },
   { from: -12, to: -5, n: 3 },
   { from: -5, to: 5, n: 4 },
   { from: 5, to: 12, n: 3 },
-  { from: 12, to: 18, n: OUT },
-  { from: 18, to: 26, n: 2 },
-  { from: 26, to: 33, n: OUT },
-  { from: 33, to: 45, n: 1 },
+  { from: 12, to: 27, n: 2 },
+  { from: 27, to: 45, n: 1 },
 ];
 
 /** 本塁から r、向き spray の点。 */
 export const fieldPoint = (r, spray) => ({ x: HOME.x + r * Math.sin(spray * RAD), y: HOME.y - r * Math.cos(spray * RAD) });
 
-/** 野手のいる位置の穴。ゆっくり転がってきたボールは落ちて、アウト。 */
+/** 野手のいる位置の穴。落ちてきたボールや、ゆっくり転がってきたボールが入ると、アウト。 */
 export const POCKET_R = 26;
 export const POCKETS = [
   [175, -38],
@@ -163,8 +160,13 @@ export const POCKETS = [
 ].map(([r, spray]) => fieldPoint(r, spray));
 
 const FLY_R = 8;
-/** 力 1 で、止まるまでに進む道のり。道のりは速さの2乗に比例する。 */
+/** 力 1 でまっすぐ打って、止まるまでに進む道のり。道のりは速さの2乗に比例する。 */
 const REACH = 760;
+/**
+ * タイミングがずれて左右へそれるほど、力が逃げて飛ばない。ホームランとスリーベースの向きならフェンスに届き、
+ * そこから外は、だんだんフェンスの手前で止まるようになる。
+ */
+const carryRate = (spray) => Math.max(0.35, 1 - 0.02 * Math.max(0, Math.abs(spray) - 5));
 /** 転がりのブレーキ（単位/秒²）。 */
 const DECEL = 260;
 /** これより遅ければ穴に落ちる（速いボールは飛びこえる）。 */
@@ -175,14 +177,14 @@ const gauss = (rng) => Math.sqrt(-2 * Math.log(Math.max(1e-9, rng()))) * Math.co
 
 /**
  * 打ったボールが止まるまで。芯に近いほど高く遠くへ飛び、落ちて2回はねて、転がる。
- * 飛んでいる間は穴に落ちない。落ちる前にホームランの区画をこえたらスタンドに入る。
+ * 落ちてくるまでは穴に入らない。落ちる前にホームランの区画をこえたらスタンドに入る。
  * @returns {{frames: Array<[number,number,number]>, durationMs: number, landMs: number|null, n: number, pocket: boolean}}
  *   frames は 1/60 秒ごとの [x, y, 高さ]
  */
 export function flight({ x, y, spray, power, sweet }, rng = Math.random) {
   // 同じ振り方でも、少しだけばらつく。
   const a = (spray + gauss(rng) * 3) * RAD;
-  const reach = Math.max(40, REACH * power ** 2 * (1 + gauss(rng) * 0.06));
+  const reach = Math.max(40, REACH * carryRate(spray) * power ** 2 * (1 + gauss(rng) * 0.06));
   const carry = reach * (0.3 + 0.55 * sweet);
   const loft = carry * (0.12 + 0.22 * sweet);
   const arcs = [
@@ -227,7 +229,7 @@ export function flight({ x, y, spray, power, sweet }, rng = Math.random) {
       if (r >= fence) {
         n = fair ? WALL.find((w) => at <= w.to).n : FOUL;
         over = n === 4 && d < carry && z > 4;
-      } else if (fair && z === 0 && v < CAPTURE_SPEED) {
+      } else if (fair && d >= carry && v < CAPTURE_SPEED) {
         const p = POCKETS.find((q) => Math.hypot(x - q.x, y - q.y) < POCKET_R);
         if (p) {
           ({ x, y } = p);
