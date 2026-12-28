@@ -9,18 +9,18 @@
 const RAD = Math.PI / 180;
 
 /** コート（画面の単位）。y が小さいほど奥。玉は見やすいよう、本物より大きい。 */
-export const COURT = { w: 600, h: 900 };
+export const COURT = { w: 600, h: 1080 };
 export const BALL_R = 28;
 export const JACK_R = 21;
 /** 回転台の中心と、そこからランプの出口まで・玉を置く所（出口と反対側）までの長さ。 */
-export const TURNTABLE = { x: 300, y: 1035 };
+export const TURNTABLE = { x: 300, y: COURT.h + 135 };
 export const RAMP = { exit: 150, start: 85 };
 /** 首振りの片側の角度（度）。 */
-export const AIM_MAX = 18;
+export const AIM_MAX = 15;
 /** 首振り1往復の時間（ms）。支援者がスライダーで選ぶ。 */
 export const SWEEP_RANGE = { slow: 6400, fast: 3300 };
 /** 出口から止まるまでに転がる距離と、転がりのブレーキ（単位/秒²）。 */
-export const ROLL = 720;
+export const ROLL = 900;
 const DECEL = 320;
 const EXIT_SPEED = Math.sqrt(2 * DECEL * ROLL);
 /** ランプを下りる時間。止まった所から一定に速くなり、出口での速さが転がりはじめにつながる。 */
@@ -108,7 +108,7 @@ export function frameAt(frames, f) {
 }
 
 /** ジャックの置き場所。首振りでねらえて、玉がちょうど届くあたり（近すぎると、よくねらうほど遠くへはじいてしまう）。 */
-export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL + 10 + rng() * 45, (rng() * 2 - 1) * 14);
+export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL + 10 + rng() * 45, (rng() * 2 - 1) * 11.7);
 
 /** ジャックにいちばん近い玉の番号（コートに1つも無ければ -1）。 */
 export function closest(jack, balls) {
@@ -143,15 +143,4 @@ export function configure(g, now, set) {
   if (g.phase !== "aim" || (g.period === set.sweepMs && g.total === set.balls)) return g;
   // もう投げた数より少なくしたときは、次の1球で終わる。
   return { ...g, total: set.balls, period: set.sweepMs, aimT0: now - ((now - g.aimT0) / g.period) * set.sweepMs };
-}
-
-/** (from, to] で、ランプがジャックのほうを向く時刻（合図の「ポーン」を鳴らす）。 */
-export function cuesBetween(g, from, to) {
-  if (g.phase !== "aim") return [];
-  const quarter = Math.atan2(g.jack.x - TURNTABLE.x, TURNTABLE.y - g.jack.y) / RAD / AIM_MAX / 4;
-  if (Math.abs(quarter) > 0.25) return []; // はじかれて、首振りの外へ出た
-  return [quarter, 0.5 - quarter]
-    .map((phase) => g.aimT0 + phase * g.period)
-    .map((base) => base + (Math.floor((from - base) / g.period) + 1) * g.period)
-    .filter((at) => at <= to && at > g.startedAt);
 }

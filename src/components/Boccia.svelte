@@ -10,7 +10,7 @@
   import { gameLoop } from "../lib/loop.js";
   import {
     AIM_MAX, BALL_R, COURT, DROP_MS, FPS, JACK_R, RAMP, TURNTABLE as T,
-    aimAt, configure, cuesBetween, frameAt, fromTable, newGame, press as release, tick,
+    aimAt, configure, frameAt, fromTable, newGame, press as release, tick,
   } from "../lib/boccia.js";
   import EndCard from "./EndCard.svelte";
 
@@ -19,18 +19,15 @@
   let now = $state(performance.now());
   let g = $state.raw(newGame(performance.now(), get(prefs)));
 
-  gameLoop(
-    (t) => {
-      now = t;
-      const next = tick(configure(g, t, $prefs), t);
-      if (next.phase === "end" && g.phase !== "end") {
-        audio.fanfare();
-        audio.say("ぜんぶ なげたよ");
-      }
-      g = next;
-    },
-    (from, to) => cuesBetween(g, from, to)
-  );
+  gameLoop((t) => {
+    now = t;
+    const next = tick(configure(g, t, $prefs), t);
+    if (next.phase === "end" && g.phase !== "end") {
+      audio.fanfare();
+      audio.say("ぜんぶ なげたよ");
+    }
+    g = next;
+  });
 
   export function press(t) {
     const next = release(g, t);
@@ -53,6 +50,8 @@
   let w = $state(1);
   let h = $state(1);
   const wide = $derived(w > h * 1.05);
+  /** 奥の余白から、回転台の手前まで。 */
+  const DEPTH = T.y + 175;
   const TICKS = Array.from({ length: 9 }, (_, i) => (i / 4 - 1) * AIM_MAX);
 </script>
 
@@ -64,13 +63,13 @@
 {/snippet}
 
 <div class="boccia" bind:clientWidth={w} bind:clientHeight={h}>
-  <svg viewBox={wide ? "-1180 -30 1210 660" : "-30 -30 660 1210"} aria-hidden="true">
+  <svg viewBox={wide ? `${30 - DEPTH} -30 ${DEPTH} 660` : `-30 -30 660 ${DEPTH}`} aria-hidden="true">
     <g transform={wide ? "rotate(90)" : ""}>
       <!-- 床とコート -->
       <rect x="-1000" y="-1000" width="2600" height="3200" fill="#9FB7C9" />
       <rect y={COURT.h} width={COURT.w} height="260" fill="#BCD0E0" stroke="#FFFFFF" stroke-width="8" />
       <rect width={COURT.w} height={COURT.h} fill="#D6E6F2" stroke="#FFFFFF" stroke-width="8" />
-      <path d="M278 428 l44 44 m0 -44 l-44 44" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
+      <path d={`M278 ${COURT.h / 2 - 22} l44 44 m0 -44 l-44 44`} stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
 
       <!-- 回転台と目盛り -->
       <circle cx={T.x} cy={T.y} r="108" fill="#455A64" stroke="#1A1A1A" stroke-width="6" />

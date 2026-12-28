@@ -188,14 +188,16 @@ test("途中で円盤の速さを変えても、ボールの位置は跳ばな�
 
 // --- ボッチャ -------------------------------------------------------------------
 
-const JACK = { x: 300, y: 285 };
+const JACK = { x: 300, y: 300 };
+/** その場所を向いたときの、ランプの角度。 */
+const toward = ({ x, y }) => (Math.atan2(x - C.TURNTABLE.x, C.TURNTABLE.y - y) * 180) / Math.PI;
 
 test("転がる距離は、どの向きでも同じ", () => {
   for (const angle of [-C.AIM_MAX, -7, 0, 12, C.AIM_MAX]) {
-    const far = { x: 300, y: 20 };
-    const [b] = C.roll(far, [], angle).balls;
+    const [b] = C.roll({ x: 300, y: 20 }, [], angle).balls;
     const exit = C.fromTable(C.RAMP.exit, angle);
     near(Math.hypot(b.x - exit.x, b.y - exit.y), C.ROLL, 3);
+    assert.ok(b.x > C.BALL_R - 1 && b.x < C.COURT.w - C.BALL_R + 1 && b.y > C.BALL_R, "線の内側に止まる");
   }
 });
 
@@ -220,10 +222,11 @@ test("玉どうしはぶつかってはじかれ、重ならずに止まる", ()
 });
 
 test("外へ出た玉は無くなり、ジャックが出たら真ん中へ戻る", () => {
-  const gone = C.roll(JACK, [{ x: 560, y: 420 }], 20);
+  const side = { x: 560, y: 420 };
+  const gone = C.roll(JACK, [side], toward(side) - 1);
   assert.equal(gone.balls[0], null);
   assert.ok(gone.balls[1], "投げた玉は残る");
-  const edge = C.roll({ x: 560, y: 420 }, [], 20);
+  const edge = C.roll(side, [], toward(side) - 1);
   assert.deepEqual(edge.jack, { x: C.COURT.w / 2, y: C.COURT.h / 2 });
 });
 
@@ -231,10 +234,10 @@ test("ジャックは、首振りでねらえて、玉が届く所に置かれ�
   const rng = seeded(3);
   for (let i = 0; i < 200; i += 1) {
     const g = C.newGame(0, { sweepMs: 4600, balls: 3 }, rng);
-    const [cue] = C.cuesBetween(g, 0, 4600);
-    const thrown = C.press(g, cue);
-    const [b] = thrown.roll.balls;
-    assert.ok(Math.hypot(b.x - thrown.roll.jack.x, b.y - thrown.roll.jack.y) < 90, "合図で放すと、ジャックのそばに止まる");
+    const angle = toward(g.jack);
+    assert.ok(Math.abs(angle) < C.AIM_MAX);
+    const { balls: [b], jack } = C.roll(g.jack, [], angle);
+    assert.ok(Math.hypot(b.x - jack.x, b.y - jack.y) < 90, "ジャックを向いて放すと、そばに止まる");
   }
 });
 
