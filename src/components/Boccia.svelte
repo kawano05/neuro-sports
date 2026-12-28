@@ -34,7 +34,7 @@
     if (next === g) return;
     g = next;
     audio.lock();
-    audio.rolling(DROP_MS / 1000, g.roll.durationMs / 1000);
+    audio.drop(DROP_MS / 1000);
     g.roll.hits.forEach(({ at, power }) => audio.clack(DROP_MS / 1000 + at, power));
   }
 

@@ -86,37 +86,6 @@ function applause() {
   return finish(side([0.95, 0.85, 0.7, 0.5, 0.3]), side([0.3, 0.5, 0.7, 0.85, 0.95]));
 }
 
-/** 客席のどよめき「わあっ」。声の高さのあたりの雑音が、ふくらんで引いていく。 */
-function roar() {
-  const side = () => {
-    const out = blank(2.6);
-    const phase = Math.random() * TAU;
-    const swell = (t) => Math.sin(Math.PI * Math.min(1, t / 2.6) ** 0.55) ** 1.5 * (1 + 0.12 * Math.sin(TAU * 2.3 * t + phase) + 0.08 * Math.sin(TAU * 3.7 * t));
-    puff(out, { freq: (t) => 560 + 170 * swell(t), q: 1.8, level: swell });
-    puff(out, { freq: (t) => 1050 + 200 * swell(t), q: 2.2, level: (t) => 0.5 * swell(t) });
-    return puff(out, { freq: 2600, q: 1.2, level: (t) => 0.12 * swell(t) });
-  };
-  return finish(side(), side());
-}
-
-/** 玉が転がる音。くり返して使えるよう、終わりを始まりへ重ねる。 */
-function rumble() {
-  const seconds = 2;
-  const long = blank(seconds + 0.25);
-  // 1周で2回、少しだけ強くなる（玉の縫い目）。
-  const turn = (t) => 1 + 0.22 * Math.sin(TAU * 4 * t) + 0.12 * Math.sin(TAU * 8 * t + 1);
-  puff(long, { freq: 210, q: 0.7, level: turn });
-  puff(long, { freq: 520, q: 0.7, level: (t) => 0.4 * turn(t) });
-  const out = long.slice(0, seconds * RATE);
-  const over = long.length - out.length;
-  for (let i = 0; i < over; i += 1) {
-    const k = i / over;
-    out[i] = out[i] * Math.sqrt(k) + long[out.length + i] * Math.sqrt(1 - k);
-  }
-  const top = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  return [out.map((v) => v / top)];
-}
-
 /** 部屋の響き。高い音ほど早く消える。 */
 function room() {
   const side = () => {
@@ -149,7 +118,5 @@ export const SOUNDS = {
   drop: () => knock(0.25, [[150, 0.8, 0.032], [330, 0.6, 0.02], [610, 0.25, 0.012]], [[500, 0.6, 0.01]]),
   // 革の玉どうしが当たった「コツッ」。
   clack: () => knock(0.2, [[520, 0.7, 0.016], [1010, 0.9, 0.012], [1680, 0.4, 0.007]], [[700, 0.5, 0.009], [2000, 0.6, 0.003]]),
-  rumble,
   applause,
-  roar,
 };

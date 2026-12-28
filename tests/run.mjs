@@ -268,12 +268,8 @@ test("効果音の波形は、大きさがそろい、始まりも終わりも�
   for (const [name, make] of Object.entries(SOUNDS)) {
     const channels = make();
     near(Math.max(...channels.map((c) => c.reduce((m, v) => Math.max(m, Math.abs(v)), 0))), 1, 1e-5, name);
-    if (name === "rumble") continue; // くり返して使う音
     for (const c of channels) assert.ok(Math.abs(c[0]) < 0.3 && c.at(-1) === 0, name);
   }
-  // くり返しのつなぎ目に、段差が無い
-  const [r] = SOUNDS.rumble();
-  assert.ok(Math.abs(r[0] - r.at(-1)) < 0.1);
 });
 
 // --- 設定・文字 -------------------------------------------------------------------
