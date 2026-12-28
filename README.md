@@ -77,6 +77,7 @@ npm run build    # dist/ に書き出す
 - `src/lib/input.js` … スイッチの受け口。押した時刻は、入口の最初の1行で取る（描画のコマに頼らない）
 - `src/lib/scan.js` … 選ぶ画面で、ボタンを順に光らせる
 - `src/lib/loop.js` … 描画のコマごとに遊びを進める
+- `src/lib/sounds.js` … 効果音の波形を計算で作る（音のファイルは使わない）
 - `src/lib/audio.js`・`prefs.js`・`speed.js`・`text.js` … 音・設定・スライダーの計算・ふりがな
 
 iPad は iPadOS 15.4 以上の Safari を勧める（実機では、まだ確かめていない）。

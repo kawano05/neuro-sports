@@ -50,8 +50,8 @@
   let w = $state(1);
   let h = $state(1);
   const wide = $derived(w > h * 1.05);
-  /** 奥の余白から、回転台の手前まで。 */
-  const DEPTH = T.y + 175;
+  /** 描く範囲の手前の端。縦長の画面では、残りの玉の札にジャックが隠れないよう、奥の余白を広くとる。 */
+  const NEAR = T.y + 145;
   const TICKS = Array.from({ length: 9 }, (_, i) => (i / 4 - 1) * AIM_MAX);
 </script>
 
@@ -63,7 +63,7 @@
 {/snippet}
 
 <div class="boccia" bind:clientWidth={w} bind:clientHeight={h}>
-  <svg viewBox={wide ? `${30 - DEPTH} -30 ${DEPTH} 660` : `-30 -30 660 ${DEPTH}`} aria-hidden="true">
+  <svg viewBox={wide ? `${-NEAR} -30 ${NEAR + 30} 660` : `-30 -85 660 ${NEAR + 85}`} aria-hidden="true">
     <g transform={wide ? "rotate(90)" : ""}>
       <!-- 床とコート -->
       <rect x="-1000" y="-1000" width="2600" height="3200" fill="#9FB7C9" />

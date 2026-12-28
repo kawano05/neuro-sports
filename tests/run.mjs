@@ -10,6 +10,7 @@ const C = await import("../src/lib/boccia.js");
 const { positionOf, periodAt } = await import("../src/lib/speed.js");
 const { DEFAULTS, loadPrefs, updatePrefs } = await import("../src/lib/prefs.js");
 const { rb } = await import("../src/lib/text.js");
+const { SOUNDS } = await import("../src/lib/sounds.js");
 
 const near = (a, b, within, message) => assert.ok(Math.abs(a - b) <= within, `${message ?? ""} ${a} ≠ ${b} (±${within})`);
 /** 決まった並びの乱数（テストが毎回同じになるように）。 */
@@ -259,6 +260,20 @@ test("決めた数だけ投げると終わり、いちばん近い玉が決ま�
 test("コマの間はつないで見せる", () => {
   assert.deepEqual(C.frameAt([[[0, 0], null], [[10, 20], null]], 0.5), [{ x: 5, y: 10 }, null]);
   assert.deepEqual(C.frameAt([[[0, 0]], [[10, 20]]], 99), [{ x: 10, y: 20 }]);
+});
+
+// --- 音 -------------------------------------------------------------------
+
+test("効果音の波形は、大きさがそろい、始まりも終わりも「プツッ」と鳴らない", () => {
+  for (const [name, make] of Object.entries(SOUNDS)) {
+    const channels = make();
+    near(Math.max(...channels.map((c) => c.reduce((m, v) => Math.max(m, Math.abs(v)), 0))), 1, 1e-5, name);
+    if (name === "rumble") continue; // くり返して使う音
+    for (const c of channels) assert.ok(Math.abs(c[0]) < 0.3 && c.at(-1) === 0, name);
+  }
+  // くり返しのつなぎ目に、段差が無い
+  const [r] = SOUNDS.rumble();
+  assert.ok(Math.abs(r[0] - r.at(-1)) < 0.1);
 });
 
 // --- 設定・文字 -------------------------------------------------------------------
