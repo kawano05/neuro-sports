@@ -9,18 +9,18 @@
 const RAD = Math.PI / 180;
 
 /** コート（画面の単位）。y が小さいほど奥。玉は見やすいよう、本物より大きい。 */
-export const COURT = { w: 600, h: 1080 };
+export const COURT = { w: 600, h: 900 };
 export const BALL_R = 28;
 export const JACK_R = 21;
 /** 回転台の中心と、そこからランプの出口まで・玉を置く所（出口と反対側）までの長さ。 */
 export const TURNTABLE = { x: 300, y: COURT.h + 135 };
 export const RAMP = { exit: 150, start: 85 };
 /** 首振りの片側の角度（度）。 */
-export const AIM_MAX = 15;
+export const AIM_MAX = 16;
 /** 首振り1往復の時間（ms）。支援者がスライダーで選ぶ。 */
 export const SWEEP_RANGE = { slow: 6400, fast: 3300 };
-/** 出口から止まるまでに転がる距離と、転がりのブレーキ（単位/秒²）。 */
-export const ROLL = 900;
+/** 出口から止まるまでに転がる距離（奥の線のすぐ手前まで届く）と、転がりのブレーキ（単位/秒²）。 */
+export const ROLL = 820;
 const DECEL = 320;
 const EXIT_SPEED = Math.sqrt(2 * DECEL * ROLL);
 /** ランプを下りる時間。止まった所から一定に速くなり、出口での速さが転がりはじめにつながる。 */
@@ -41,7 +41,7 @@ export const fromTable = (r, angle) => ({ x: TURNTABLE.x + r * Math.sin(angle * 
 const inCourt = ({ x, y }) => x >= 0 && x <= COURT.w && y >= 0 && y <= COURT.h + BALL_R;
 
 /**
- * 玉を転がす。玉どうしは、ぶつかるとはじかれる（同じ重さ、はね返り 0.86）。
+ * 玉を転がす。玉どうしは、ぶつかるとはじかれる（同じ重さ、はね返り 0.4。本物と同じ、柔らかい革の玉）。
  * コートの外へ出た玉は無くなり、ジャックが出たら、まんなかの × に戻す。
  * @returns {{frames: Array<Array<[number,number]|null>>, durationMs: number, hits: Array<{at:number, power:number}>, jack: {x,y}, balls: Array<{x,y}|null>}}
  *   frames は 1/60 秒ごとの [ジャック, 玉…, 投げた玉] の位置。hits はぶつかった時刻（秒）と強さ（0〜1）
@@ -80,7 +80,7 @@ export function roll(jack, balls, angle) {
         a.y -= (ny * overlap) / 2;
         b.x += (nx * overlap) / 2;
         b.y += (ny * overlap) / 2;
-        const push = 0.93 * ((a.vx - b.vx) * nx + (a.vy - b.vy) * ny);
+        const push = 0.7 * ((a.vx - b.vx) * nx + (a.vy - b.vy) * ny);
         if (push <= 0) continue;
         a.vx -= push * nx;
         a.vy -= push * ny;
@@ -108,7 +108,7 @@ export function frameAt(frames, f) {
 }
 
 /** ジャックの置き場所。首振りでねらえて、玉がちょうど届くあたり（近すぎると、よくねらうほど遠くへはじいてしまう）。 */
-export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL + 10 + rng() * 45, (rng() * 2 - 1) * 11.7);
+export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL - 10 + rng() * 40, (rng() * 2 - 1) * 13);
 
 /** ジャックにいちばん近い玉の番号（コートに1つも無ければ -1）。 */
 export function closest(jack, balls) {

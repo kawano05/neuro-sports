@@ -63,7 +63,7 @@
 {/snippet}
 
 <div class="boccia" bind:clientWidth={w} bind:clientHeight={h}>
-  <svg viewBox={wide ? `${-NEAR} -30 ${NEAR + 30} 660` : `-30 -85 660 ${NEAR + 85}`} aria-hidden="true">
+  <svg viewBox={wide ? `${-NEAR} -30 ${NEAR + 30} 660` : `-30 -100 660 ${NEAR + 100}`} aria-hidden="true">
     <g transform={wide ? "rotate(90)" : ""}>
       <!-- 床とコート -->
       <rect x="-1000" y="-1000" width="2600" height="3200" fill="#9FB7C9" />

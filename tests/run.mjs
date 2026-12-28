@@ -195,7 +195,7 @@ const toward = ({ x, y }) => (Math.atan2(x - C.TURNTABLE.x, C.TURNTABLE.y - y) *
 
 test("転がる距離は、どの向きでも同じ", () => {
   for (const angle of [-C.AIM_MAX, -7, 0, 12, C.AIM_MAX]) {
-    const [b] = C.roll({ x: 300, y: 20 }, [], angle).balls;
+    const [b] = C.roll({ x: 30, y: 870 }, [], angle).balls;
     const exit = C.fromTable(C.RAMP.exit, angle);
     near(Math.hypot(b.x - exit.x, b.y - exit.y), C.ROLL, 3);
     assert.ok(b.x > C.BALL_R - 1 && b.x < C.COURT.w - C.BALL_R + 1 && b.y > C.BALL_R, "線の内側に止まる");
