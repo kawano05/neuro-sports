@@ -29,8 +29,7 @@
 
   function onPhase({ phase, n, score }) {
     if (phase === "result") {
-      if (n === 4) audio.cheer(1.6);
-      else audio.chime(n > 0 ? 523.25 + n * 110 : 330);
+      audio.result(n);
       audio.say(HIT_LABELS[n]);
     } else if (phase === "done") {
       audio.fanfare();

@@ -1,24 +1,31 @@
 // =====================================================================
-// audio.js — 合図の音・効果音・読み上げ
+// audio.js — 効果音・読み上げ
 //
-// 大きさは neuro で測って決めたもの。合図（CUE）は声より少し小さく、はっきり聞こえる。
-// 「耳の聞こえにくい子も多いので、パキッとした高い音に」（2026-10-21 の打ち合わせ）を受けて、
-// 押しどきの「ポーン」は倍音を足す。効果音は合図を覆わない大きさ。
+// 音の波形は sounds.js が作る。ここでは、鳴らす時刻・大きさ・部屋の響きを決める。
 // 強すぎる音は発作につながりうるので、大きさは支援者が3段で選ぶ。
 // =====================================================================
 
 import { get, writable } from "svelte/store";
 import { prefs } from "./prefs.js";
+import { RATE, SOUNDS } from "./sounds.js";
 
-const CUE = 0.4;
-const EFFECT = 0.16;
 const VOLUME = { small: 0.45, mid: 0.8, large: 1.15 };
 
 let ctx = null;
 let master = null;
-let noise = null;
-let bright = null;
+let room = null;
 let pressedAt = -Infinity;
+
+const buffers = {};
+function bufferOf(name) {
+  if (!buffers[name]) {
+    const channels = SOUNDS[name]();
+    // 部屋の響きは、音の機械と同じ細かさでないと使えない。
+    buffers[name] = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: name === "room" ? ctx.sampleRate : RATE });
+    channels.forEach((c, i) => buffers[name].copyToChannel(c, i));
+  }
+  return buffers[name];
+}
 
 /** 利用者の操作の中で呼ぶ（iPad は、操作のあとでないと音が出ない）。 */
 export function unlock() {
@@ -28,11 +35,11 @@ export function unlock() {
     master = ctx.createGain();
     master.connect(ctx.destination);
     prefs.subscribe((p) => (master.gain.value = VOLUME[p.volume] ?? VOLUME.mid));
-    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
-    const harmonics = Float32Array.from([0, 1, 0.6, 0.4, 0.25, 0.15, 0.1]);
-    bright = ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
+    room = ctx.createConvolver();
+    room.buffer = bufferOf("room");
+    room.connect(master);
+    // 遊んでいる途中で画面が止まらないよう、波形は先に1つずつ作っておく。
+    Object.keys(SOUNDS).forEach((name, i) => setTimeout(bufferOf, 60 * i, name));
   }
   if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
   pressedAt = performance.now();
@@ -44,103 +51,86 @@ export function unlock() {
  */
 const awake = () => ctx && (ctx.state === "running" || performance.now() - pressedAt < 200);
 
-/** いまから delay 秒後の、音の時計の時刻。 */
-const after = (delay) => ctx.currentTime + Math.max(0, delay);
+/** 毎回まったく同じ音にならないよう、少しだけ変える。 */
+const vary = (amount) => 1 + (Math.random() * 2 - 1) * amount;
 
-function tone(delay, frequency, gain, type = "sine", decay = 0.18) {
+/** いまから delay 秒後に鳴らす。echo は部屋の響きの量。shape で、鳴っているあいだの速さと大きさを動かせる。 */
+function play(name, gain, { delay = 0, rate = vary(0.03), echo = 0.2, shape } = {}) {
   if (!awake()) return;
-  const at = after(delay);
-  const osc = ctx.createOscillator();
-  const env = ctx.createGain();
-  if (type === "bright") osc.setPeriodicWave(bright);
-  else osc.type = type;
-  osc.frequency.value = frequency;
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + 0.004);
-  env.gain.exponentialRampToValueAtTime(gain / 50, at + decay);
-  env.gain.linearRampToValueAtTime(0, at + decay + 0.02);
-  osc.connect(env).connect(master);
-  osc.start(at);
-  osc.stop(at + decay + 0.03);
-}
-
-function hiss(delay, duration, frequency, { gain = EFFECT, type = "bandpass", q = 1, sweepTo = frequency } = {}) {
-  if (!awake()) return;
-  const at = after(delay);
+  const at = ctx.currentTime + Math.max(0, delay);
   const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
   const env = ctx.createGain();
-  src.buffer = noise;
-  src.loop = true;
-  filter.type = type;
-  filter.Q.value = q;
-  filter.frequency.setValueAtTime(frequency, at);
-  filter.frequency.exponentialRampToValueAtTime(sweepTo, at + duration);
-  env.gain.setValueAtTime(0.0001, at);
-  env.gain.exponentialRampToValueAtTime(gain, at + Math.min(0.02, duration / 3));
-  env.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  src.connect(filter).connect(env).connect(master);
-  src.start(at, Math.random() * 1.5);
-  src.stop(at + duration + 0.02);
+  const send = ctx.createGain();
+  src.buffer = bufferOf(name);
+  src.playbackRate.value = rate;
+  env.gain.value = gain;
+  send.gain.value = echo;
+  src.connect(env).connect(master);
+  env.connect(send).connect(room);
+  src.start(at);
+  shape?.(src, env.gain, at);
 }
 
-/** 押しどきの合図「ポーン」。 */
-export const cue = (delayMs) => tone(delayMs / 1000, 880, CUE, "bright");
-
-/** やさしい楽器の音（木琴に近い）。 */
-export function chime(frequency, delay = 0) {
-  tone(delay, frequency, EFFECT * 0.8, "triangle", 0.7);
-  tone(delay, frequency * 4, EFFECT * 0.12, "sine", 0.12);
-}
-
-/** 歓声・拍手。 */
-export function cheer(duration, delay = 0) {
-  const claps = Math.floor(duration * 22);
-  for (let i = 0; i < claps; i += 1) {
-    const fade = 1 - i / claps;
-    hiss(delay + (i / claps) * duration + Math.random() * 0.03, 0.05, 1500 + Math.random() * 1500, { gain: EFFECT * (0.35 + 0.4 * Math.random()) * fade, q: 0.9 });
-  }
-}
+/** 木琴。semitones は、まんなかのドからの高さ（1オクターブが 12）。 */
+const note = (semitones, delay = 0, gain = 0.14) => play("bar", gain, { delay, rate: 2 ** (semitones / 12), echo: 0.35 });
+const CHORD = [0, 4, 7, 12]; // ド・ミ・ソ・ド
 
 export function fanfare() {
-  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => chime(f, i * 0.13));
-  cheer(1.4, 0.4);
+  CHORD.forEach((n, i) => note(n, i * 0.13));
+  [0, 4, 7].forEach((n) => note(n, 0.39, 0.08));
+  play("applause", 0.2, { delay: 0.5 });
 }
 
-/** 光が次のボタンへ移った「ピッ」。 */
-export const scanTick = () => tone(0, 1320, EFFECT * 0.5, "triangle", 0.06);
+/** 光が次のボタンへ移った「コッ」。 */
+export const scanTick = () => play("latch", 0.12, { rate: 1.3 });
 
 // --- 野球 ---
 
-export const swing = () => hiss(0, 0.16, 1200, { q: 0.7, sweepTo: 400 });
+/** 結果の音。良い結果ほど、音がふえる。ホームランは歓声。 */
+export function result(n) {
+  if (n === 4) {
+    play("roar", 0.16);
+    play("applause", 0.22, { delay: 0.25 });
+  } else if (n > 0) CHORD.slice(0, n + 1).forEach((s, i) => note(s, i * 0.1));
+  else note(-8, 0, 0.1);
+}
 
-/** 打った音。芯に近い（sweet が 1 に近い）ほど長く響く。 */
+export const swing = () => play("whoosh", 0.14, { echo: 0.05 });
+
+/** 打った音。芯に近い（sweet が 1 に近い）ほど「カーン」、外れるほど「ボコッ」。 */
 export function batHit(sweet, delay) {
-  hiss(delay, 0.03, 3200, { q: 1.5 });
-  [[1860, 0.8], [2730, 0.5], [4120, 0.25]].forEach(([f, level]) => tone(delay, f, EFFECT * level, "sine", 0.2 + sweet * 0.4));
+  play("crack", 0.15 + 0.5 * sweet, { delay, echo: 0.35 });
+  play("thock", 0.5 - 0.35 * sweet, { delay });
 }
 
-/** 飛んだボールが地面に落ちた「トン」。 */
-export function land(delay) {
-  tone(delay, 150, EFFECT * 0.7, "sine", 0.12);
-  hiss(delay, 0.06, 520, { gain: EFFECT * 0.35, type: "lowpass", q: 0.7 });
-}
+/** 飛んだボールが芝に落ちた「トサッ」。 */
+export const land = (delay) => play("turf", 0.22, { delay, echo: 0.1 });
 
 // --- ボッチャ ---
 
-/** ランプが止まった「カチッ」。 */
-export function lock() {
-  hiss(0, 0.05, 2400, { q: 2 });
-  tone(0, 1200, EFFECT * 0.5, "triangle", 0.08);
+/** ランプが止まった「コッ」。 */
+export const lock = () => play("latch", 0.3);
+
+/** 玉がランプを下り（drop 秒）、床を転がって止まるまで（roll 秒）。音の高さと大きさは、玉の速さに合わせる。 */
+export function rolling(drop, roll) {
+  play("rumble", 0, {
+    echo: 0.1,
+    shape(src, gain, at) {
+      src.loop = true;
+      src.playbackRate.setValueAtTime(0.3, at);
+      src.playbackRate.linearRampToValueAtTime(1, at + drop);
+      src.playbackRate.linearRampToValueAtTime(0.3, at + drop + roll);
+      gain.setValueAtTime(0, at);
+      gain.linearRampToValueAtTime(0.11, at + drop);
+      gain.linearRampToValueAtTime(0, at + drop + roll);
+      src.stop(at + drop + roll);
+    },
+  });
+  play("drop", 0.2, { delay: drop });
 }
 
-export const rolling = (duration) => hiss(0.1, duration, 380, { gain: EFFECT * 0.55, type: "lowpass", q: 0.6 });
-
-/** 玉どうしが当たった「コン」。 */
-export function clack(delay) {
-  tone(delay, 1500, EFFECT * 0.7, "triangle", 0.09);
-  hiss(delay, 0.04, 2600, { q: 2 });
-}
+/** 玉どうしが当たった「コツッ」。power は当たりの強さ（0〜1）。 */
+export const clack = (delay, power) => play("clack", 0.55 * Math.min(1, Math.sqrt(power * 2)), { delay, rate: vary(0.06) });
 
 // --- 読み上げ ---
 

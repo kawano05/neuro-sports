@@ -34,8 +34,8 @@
     if (next === g) return;
     g = next;
     audio.lock();
-    audio.rolling((DROP_MS + g.roll.durationMs) / 1000);
-    g.roll.hits.forEach((s) => audio.clack(DROP_MS / 1000 + s));
+    audio.rolling(DROP_MS / 1000, g.roll.durationMs / 1000);
+    g.roll.hits.forEach(({ at, power }) => audio.clack(DROP_MS / 1000 + at, power));
   }
 
   const angle = $derived(g.phase === "aim" ? aimAt(now, g.aimT0, g.period) : g.angle);

@@ -43,8 +43,8 @@ const inCourt = ({ x, y }) => x >= 0 && x <= COURT.w && y >= 0 && y <= COURT.h +
 /**
  * 玉を転がす。玉どうしは、ぶつかるとはじかれる（同じ重さ、はね返り 0.86）。
  * コートの外へ出た玉は無くなり、ジャックが出たら、まんなかの × に戻す。
- * @returns {{frames: Array<Array<[number,number]|null>>, durationMs: number, hits: number[], jack: {x,y}, balls: Array<{x,y}|null>}}
- *   frames は 1/60 秒ごとの [ジャック, 玉…, 投げた玉] の位置。hits はぶつかった時刻（秒）
+ * @returns {{frames: Array<Array<[number,number]|null>>, durationMs: number, hits: Array<{at:number, power:number}>, jack: {x,y}, balls: Array<{x,y}|null>}}
+ *   frames は 1/60 秒ごとの [ジャック, 玉…, 投げた玉] の位置。hits はぶつかった時刻（秒）と強さ（0〜1）
  */
 export function roll(jack, balls, angle) {
   const still = (p, r) => ({ x: p.x, y: p.y, r, vx: 0, vy: 0 });
@@ -86,7 +86,7 @@ export function roll(jack, balls, angle) {
         a.vy -= push * ny;
         b.vx += push * nx;
         b.vy += push * ny;
-        hits.push(step * dt);
+        hits.push({ at: step * dt, power: push / EXIT_SPEED });
       }
     });
     all.forEach((b, i) => {
