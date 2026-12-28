@@ -107,8 +107,8 @@ export function frameAt(frames, f) {
   return frames[i].map((p, id) => p && next[id] && { x: p[0] + (next[id][0] - p[0]) * k, y: p[1] + (next[id][1] - p[1]) * k });
 }
 
-/** ジャックの置き場所。首振りでねらえて、玉が止まる所より少し手前（まっすぐ当たると、少し押されて動く）。 */
-export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL - 90 + rng() * 40, (rng() * 2 - 1) * 13);
+/** ジャックの置き場所。首振りでねらえて、玉が止まる所より手前（まっすぐ当たると、奥へ押されて動く）。 */
+export const placeJack = (rng = Math.random) => fromTable(RAMP.exit + ROLL - 200 + rng() * 40, (rng() * 2 - 1) * 13);
 
 /** ジャックにいちばん近い玉の番号（コートに1つも無ければ -1）。 */
 export function closest(jack, balls) {

@@ -237,8 +237,9 @@ test("ジャックは、首振りでねらえて、玉が届く所に置かれ�
     const g = C.newGame(0, { sweepMs: 4600, balls: 3 }, rng);
     const angle = toward(g.jack);
     assert.ok(Math.abs(angle) < C.AIM_MAX);
-    const { balls: [b], jack } = C.roll(g.jack, [], angle);
-    assert.ok(Math.hypot(b.x - jack.x, b.y - jack.y) < 110, "ジャックを向いて放すと、そばに止まる");
+    const { balls: [b], jack, hits } = C.roll(g.jack, [], angle);
+    assert.ok(hits.length > 0 && jack.y < g.jack.y, "ジャックを向いて放すと当たり、奥へ押す");
+    assert.ok(Math.hypot(b.x - jack.x, b.y - jack.y) < 160, "そばに止まる");
   }
 });
 
